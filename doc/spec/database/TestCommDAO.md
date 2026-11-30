@@ -11,7 +11,8 @@
 | `selectTestCommList(strUprDivKey)` | `selectTestCommList` (S) | 구분키의 목록, META_KEY 순 → TestCommDTO 리스트 |
 | `selectTestComm(oComm)` | `selectTestComm` (S) | 1건 (UPR_DIV_KEY + META_KEY) → TestCommDTO, 없으면 None |
 | `insertTestComm(oComm)` | `insertTestComm` (I) | 등록 (SYS_RECD_CHG_DT 제외) |
-| `updateTestComm(oComm)` | `updateTestComm` (U) | 수정일·제목·추가 제목·값·상세 설명 변경 |
+| `updateTestComm(oComm)` | `updateTestComm` (U) | 수정일·제목·추가 제목·값·상세 설명 변경, 바뀐 줄 수를 돌려줌 |
+| `updateTestCommName(oComm)` | `updateTestCommName` (U) | 수정일·제목(DIS_NM)·추가 제목(ALIAS_NM)만 변경, 바뀐 줄 수를 돌려줌 |
 
 ## 참고
 

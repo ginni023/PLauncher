@@ -12,7 +12,7 @@ DB 파일: `resource/db/ktopia.db` (PathUtil 기준). SQL은 같은 폴더의 `i
 | `initDb()` | initSql.xml에서 `version > PRAGMA user_version`인 항목만 순서대로 실행하고 user_version을 최댓값으로 올린다 |
 | `initMappingQuery()` | 쿼리를 세 맵에 로딩 (런처 시작 init 2단계). 아래 표 참고 |
 | `getSelectQuery(id)` / `getExecuteQuery(id)` / `getSystemQuery(id)` | 각 맵에서 SQL 반환. 없으면 KeyError |
-| `executeUpdate(strSqlId, mapParams)` | **executeQueryMap**의 SQL 실행 후 commit |
+| `executeUpdate(strSqlId, mapParams)` | **executeQueryMap**의 SQL 실행 후 commit, 바뀐 줄 수(rowcount)를 돌려줌 |
 | `selectRows(strSqlId, mapParams)` | **selectQueryMap**의 SQL 조회 결과 행 리스트 |
 
 **쿼리 맵** (`initMappingQuery`)

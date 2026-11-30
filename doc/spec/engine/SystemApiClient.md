@@ -2,7 +2,7 @@
 
 **서버 API**
 
-웹이 보낸 `domain`(또는 설정의 RESERVATION_SYSTEM) 서버와 통신한다. 실패(연결 안 됨, HTTP 오류, JSON 아님)는 예외로 올린다 → 작업이면 `ManageTestTaskList._runTask`에서 결과 N, 상태 ERR.
+웹이 보낸 `domain`(또는 설정의 RESERVATION_SYSTEM) 서버와 통신한다. **통신만 하고 응답은 해석하지 않는다** — 응답 본문 문자열을 그대로 돌려주고, 해석(JSON 파싱)·저장은 API를 부른 쪽에서 한다. 실패(연결 안 됨, HTTP 오류)는 예외로 올린다 → 작업이면 `ManageTestTaskList._runTask`에서 결과 N, 상태 ERR.
 
 ## 메서드
 
@@ -10,16 +10,28 @@
 |---|---|
 | `setAuthToken(strToken) [static]` | 요청에 쓸 토큰 (앞뒤 공백 제거). 런처 시작·설정 적용 때 설정의 API_TOKEN으로 호출 |
 | `hasAuthToken()` | 토큰이 있는지 |
-| `getServerData(strDomain, strSystemId, strType)` | 업무 정보 요청. `POST {domain}/api/launcher/getServerData`, 본문 `{"systemId": …, "type": …}` (type = TASK_TYPE, 서버가 타입별로 다른 정보를 보낼 수 있게). 응답 JSON 객체(dict)를 돌려준다 |
+| `getServerData(strDomain, strSystemId, strType)` | 업무 정보 요청. `POST {domain}/api/ext/retvUiTestInfo`, 본문은 key-value 형식으로 `systemId`, `TYPE` (TYPE = TASK_TYPE, 예 `CRAWLING` — 서버가 타입별로 다른 정보를 보낼 수 있게). 응답 본문 문자열을 그대로 돌려준다 (해석은 [CrawlingRunner](../runner/CrawlingRunner.md)) |
+| `buildKeyValueRequest(lstKeyValues)` | `(key, value)` 목록을 서버 요청 본문 형식 `{"keyValueListDTO": {"keyValueDTO": [{"key": …, "value": …}, …]}}`으로 만든다 (순서 유지) |
 | `buildUrl(strDomain, strPath)` | domain 끝의 `/`를 떼고 경로를 붙인다. domain이 없으면 ValueError |
-| `postJson(strUrl, mapRequest)` | JSON POST (UTF-8, 제한 시간 10초). 토큰이 있으면 `Authorization: Bearer <토큰>` 헤더 추가. 요청·응답을 로그에 남김 (토큰 값은 남기지 않고 있음/없음만) |
+| `addCommonHeaders(oRequest)` | 공통 헤더 추가: `User-Agent: Launcher` + `addAuthHeader()`. 토큰 헤더를 넣었는지 돌려줌. **모든 서버 API 요청은 이 메서드를 거친다** |
+| `addAuthHeader(oRequest)` | 토큰이 있으면 `Authorization: Bearer <토큰>` 헤더 추가, 추가했는지 돌려줌 |
+| `postJson(strUrl, mapRequest)` | JSON POST (UTF-8, 제한 시간 10초). `addCommonHeaders()`로 공통 헤더 추가. HTTP 오류는 주소·상태코드·응답 본문을 ERROR로 남기고 다시 던짐. 요청·응답을 로그에 남김 (토큰 값은 남기지 않고 있음/없음만) |
 | `fetchLatestVersion(strDomain, strCurrentVersion)` | 최신 런처 버전 (init 1단계). **임시:** 받은 현재 버전을 그대로 돌려줌 |
 | `fetchReservations(strDomain)` | 예약 작업 목록. **임시:** 빈 리스트 |
 | `authenticate(strDomain, strToken)` | API 토큰 인증 결과 (설정 창 [인증]). **임시:** 토큰이 비어 있지 않으면 True. 로그에 토큰 값은 남기지 않음 |
 
 ## 참고
 
-- 서버 API는 아직 서버에 없다. 경로 `/api/launcher/getServerData`와 요청·응답 키는 런처에서 먼저 정한 것 — 서버가 만들어지면 맞춘다
+- **요청 본문 형식 (확정):** 런처 → 서버 API는 모두 JSON, `buildKeyValueRequest()` 형식으로 보낸다
+  ```json
+  {"keyValueListDTO": {"keyValueDTO": [{"key": "systemId", "value": "<systemId>"}, {"key": "TYPE", "value": "CRAWLING"}]}}
+  ```
+
+- **API 인증:** 설정(config.properties)의 `API_TOKEN`을 `Authorization: Bearer <토큰>`으로 모든 서버 API 요청에 넣는다. 토큰이 비어 있으면 헤더를 넣지 않는다. 새 API(파일 업로드 등)도 요청을 만든 뒤 `addCommonHeaders()`를 호출한다
+- **User-Agent:** 모든 서버 API 요청에 `User-Agent: Launcher`
+- `authenticate`를 실제로 구현할 때는 설정 창에서 아직 적용 전인 토큰(`strToken` 인자)으로 보내야 한다 (저장된 토큰이 아님)
+
+- 서버 API는 아직 서버에 없다. 경로 `/api/ext/retvUiTestInfo`와 요청·응답 키는 런처에서 먼저 정한 것 — 서버가 만들어지면 맞춘다
 - 예정: `sendCrawlingRslt(strDomain, strRequest)`(결과 json), `uploadMultiFiles(arrFiles, strDomain, strUser, strSystemId)`(결과 파일) — [CrawlingRunner](../runner/CrawlingRunner.md) 6단계
 
 소스: [src/main/engine/SystemApiClient.py](../../../src/main/engine/SystemApiClient.py)

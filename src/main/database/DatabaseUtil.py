@@ -121,8 +121,9 @@ class DatabaseUtil:
 		strSql = DatabaseUtil.getExecuteQuery(strSqlId)
 		oConn = DatabaseUtil.connect()
 		try:
-			oConn.execute(strSql, mapParams)
+			oCursor = oConn.execute(strSql, mapParams)
 			oConn.commit()
+			return oCursor.rowcount
 		finally:
 			oConn.close()
 

@@ -42,6 +42,7 @@ class ManageTestTaskList:
 		self.m_oStopEvent = None
 		self.m_oLoginDoneEvent = None
 		self.m_bShutdown = False
+		self.m_mapServerData = {}
 
 	@staticmethod
 	def getTaskName(oTask):
@@ -134,6 +135,7 @@ class ManageTestTaskList:
 			oTask.setStrRunDate(DateUtil.getNowDateTime())
 			TestTaskDAO.updateTestTaskStatus(oTask)
 			oStopEvent = threading.Event()
+			self.m_mapServerData = {}
 			self.m_oCurrentTask = oTask
 			self.m_oStopEvent = oStopEvent
 			oThread = threading.Thread(target=self._runTask, args=(oTask, oQueue, oStopEvent),
@@ -172,6 +174,28 @@ class ManageTestTaskList:
 		with self.m_oLock:
 			self.m_oLoginDoneEvent = None
 		self._notify(ManageTestTaskList.EVENT_LOGIN_DONE, oTask, ManageTestTaskList.MESSAGE_STARTED)
+
+	def setServerData(self, mapData):
+		with self.m_oLock:
+			self.m_mapServerData = {}
+			for strKey in mapData:
+				self.m_mapServerData[strKey] = mapData[strKey]
+
+	def getServerData(self):
+		with self.m_oLock:
+			mapCopy = {}
+			for strKey in self.m_mapServerData:
+				mapCopy[strKey] = self.m_mapServerData[strKey]
+			return mapCopy
+
+	def getServerValue(self, strKey):
+		with self.m_oLock:
+			if strKey in self.m_mapServerData:
+				return self.m_mapServerData[strKey]
+			for strSavedKey in self.m_mapServerData:
+				if StringUtil.equalsIgnoreCase(strSavedKey, strKey):
+					return self.m_mapServerData[strSavedKey]
+			return ""
 
 	def getCurrentTask(self):
 		with self.m_oLock:

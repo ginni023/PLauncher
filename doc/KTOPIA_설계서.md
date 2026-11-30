@@ -302,6 +302,7 @@ sequenceDiagram
 2. 서버에 업무 정보 요청 — `SystemApiClient.getServerData(domain, systemId, type)` (type에 따라 서버가 다른 정보를 보낼 수 있다)
 3. 받은 정보를 파싱해 작업 객체와 멤버변수 map에 저장 (업무가 바뀌면 멤버변수 초기화)
 4. 로그인 여부(`loginYn`)에 따라 진행
+   - TEST_COMM_LIST는 1줄 = 1시스템. 크롤링 시작 때 systemId로 조회해 **없을 때만 생성**하고, 그 뒤 시스템 정보 저장은 모두 **업데이트**
    - N: 로그인 없이 TEST_COMM_LIST에 시스템 정보 저장 — META_KEY 시스템ID, UPR_DIV_KEY `PL_UI_SYSTEM_INFO`, DIS_NM 시스템 이름, ALIAS_NM 시스템 URL, META_VALUE `loginYn:N,expMin:0`
    - Y: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:20`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
 5. 크롤링 — `CrawlerEngine.crawl()`

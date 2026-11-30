@@ -27,6 +27,8 @@
 | `confirmLogin()` | 로그인 안내 창 [확인] → 완료 신호 set |
 | `finishLogin(oTask)` | 로그인이 끝나면(성공·실패·중지) 신호를 지우고 LOGIN_DONE 이벤트 → 안내 창이 열려 있으면 닫음 |
 | `getCurrentTask() / isInterrupted()` | 현재 작업 / FLAG |
+| `setServerData(mapData)` | 서버 API 응답을 파싱한 map을 멤버변수 `m_mapServerData`에 넣음 (새 map을 만들어 복사). `m_mapServerData`는 생성 때, 그리고 작업을 시작할 때마다(`startTask`) 새 map으로 초기화 |
+| `getServerData() / getServerValue(strKey)` | 서버 정보 map 복사본 / 키 하나의 값 (대소문자 구분 없이 찾음, 없으면 빈 문자열) |
 | `_runTask(...)` | 실행 경계. TaskRunner 예외(서버 API 통신 실패 등) → TEST_RESULT **N** + **ERR** + ERR_MSG. 중지 신호 → STOP. 실행기가 종료 상태를 안 정하면 CMP |
 | `_finishTask(...)` | 결과 저장 → QUEUE에서 pop → FINISHED 이벤트 → startTask(), 시작할 게 없으면 IDLE 이벤트 |
 

@@ -82,7 +82,7 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 - **디버깅 (VS Code):** Python 확장 + 인터프리터 Python 3.12.10 선택 → 실행 및 디버그(`Ctrl+Shift+D`)에서 실행 방식 선택 후 F5
   - 실행 방식(`.vscode/launch.json`): 그냥 실행 / CRAWLING 주소로 실행 / UI TEST 주소로 실행 / 주소 직접 입력
   - 디버깅 전에 트레이의 KTOPIA.exe를 종료할 것 (켜져 있으면 디버그 실행이 신호만 보내고 끝남)
-  - 소스 실행 로그: `log\ktopia.log` (실시간 보기: `Get-Content log\ktopia.log -Wait -Tail 50 -Encoding utf8`)
+  - 소스 실행 로그: 콘솔(디버그 콘솔/터미널)과 `log\ktopia.log` 둘 다 (파일 실시간 보기: `Get-Content log\ktopia.log -Wait -Tail 50 -Encoding utf8`)
   - 소스로 실행하면 `ktopia://` 레지스트리 등록이 `pythonw main.py`로 바뀜 → exe로 되돌리려면 `dist\KTOPIA.exe`를 한 번 실행
 - exe 빌드: `build.bat` 실행 → `dist\KTOPIA.exe` 생성
   - 옵션: `--onefile --noconsole --name KTOPIA --paths src\main --hidden-import pystray._win32 --collect-all crawling --collect-all playwright` (크롤러·Playwright 드라이버 포함, 약 59MB)
@@ -139,6 +139,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | `updateTestTaskDtlResult` | U | 동작 결과·상태·결과 상세·에러 CLASS·에러 메시지 변경, 조건 TASK_ID + DATA_SEQ + ACT_NO |
 | `insertTestComm` | I | 공통 정보 등록 (SYS_RECD_CHG_DT 제외 — 수정일은 updateTestComm에서만) |
 | `updateTestComm` | U | 공통 정보 수정 (수정일·제목·추가 제목·값·상세 설명), 조건 UPR_DIV_KEY + META_KEY |
+| `updateTestCommName` | U | 제목·추가 제목만 수정 (수정일·DIS_NM·ALIAS_NM, 값·상세 설명은 그대로), 조건 UPR_DIV_KEY + META_KEY |
 | `selectTestCommList` | S | 구분키(UPR_DIV_KEY)의 공통 정보 목록, META_KEY 순 |
 | `selectTestComm` | S | 공통 정보 1건 (UPR_DIV_KEY + META_KEY) |
 
@@ -232,7 +233,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | Windows가 넣는 `start/?` | **확정:** 저장할 때 `/`를 빼서 `start?`로 되돌림 |
 | `mode=CRAWLING` | **확정:** TASK_TYPE=CRAWLING, 크롤링 실행기 사용 |
 | `systemId` | CHORD_ID (CRAWLING 필수). 그 밖의 파라미터는 컬럼에 저장하지 않음 (TASK_ADR에서 `parseParams`로 꺼내 씀) |
-| 서버 정보 API | `POST {domain}/api/launcher/getServerData`, 요청 `{systemId, type}`, 응답 키 `systemNm`·`systemUrl`(필수)·`loginYn` — 서버 미구현이라 런처가 먼저 정함 |
+| 서버 정보 API | `POST {domain}/api/ext/retvUiTestInfo` (2026-11-30 변경, 이전 `/api/launcher/getServerData`), 요청 keyValueListDTO 형식(`systemId`, `TYPE`) **확정**, 응답 키 `systemNm`·`systemUrl`(필수)·`loginYn` — 서버 미구현이라 런처가 먼저 정함 |
 | 크롤링 실패 상태 | 서버 API 통신 실패 → N·ERR (확정), 로그인·크롤링 실패 → N·FAIL |
 | 로그인 안내 창 | 항상 위, X(닫기)도 [확인]과 같음, 로그인이 끝나면 자동으로 닫힘 |
 | API 토큰 전송 | `Authorization: Bearer <토큰>` |
@@ -424,11 +425,44 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - 검증: 토큰 없음 → 헤더 없음, 저장한 토큰 → `Bearer` 헤더 전송, 토큰 변경 시 인증 전 [적용] 막힘, 예전 설정 파일의 DEV_TRTR_ID 제거, 기존 기능·크롤링 검사 통과
 - `.gitignore`에 `crawler.properties`(PC별 크롤러 설정), `.vscode/settings.json`(개인 VS Code 설정) 추가
 
+### 2026-11-30
+- **로그를 콘솔에도 출력** (`LogUtil.setup()`)
+  - 파일 로그(`log\ktopia.log`)에 더해 콘솔(stderr)에도 같은 형식으로 출력 — 소스 실행·VS Code 디버그 때 오류 위치(Traceback)를 바로 볼 수 있음. exe(창 모드)·`pythonw`는 콘솔이 없어 파일에만 기록
+  - 잡히지 않은 오류도 기록: `sys.excepthook`(메인) → `uncaught error`, `threading.excepthook`(스레드) → `uncaught error in thread : <스레드 이름>` (Traceback 포함)
+- **서버 API HTTP 오류 상세 기록** (`SystemApiClient.postJson`)
+  - HTTP 오류 시 `api error : <주소> <상태코드> <응답 본문>`을 ERROR로 남긴 뒤 예외를 그대로 다시 던짐 (작업 결과 처리는 기존과 같이 N·ERR)
+- 검증: 콘솔 출력, 스레드 오류 Traceback 출력 확인
+- `SystemApiClient` domain 확인용 로그 (임시, 확인 후 주석 처리 예정): `fetchLatestVersion`·`fetchReservations`·`authenticate`·`getServerData`·`buildUrl` 맨 앞에서 `<메서드> domain : [<domain>]` 기록 (`getServerData`는 systemId·type, `buildUrl`은 path도). 대괄호로 앞뒤 공백·빈 값 확인 가능
+- **API 인증 방식 확정:** config.properties의 `API_TOKEN`을 `Authorization: Bearer <토큰>`으로 모든 서버 API 요청에 넣음 (비어 있으면 헤더 없음). 헤더 추가를 `SystemApiClient.addAuthHeader(oRequest)`로 분리 — 앞으로 추가되는 API(결과 보내기·파일 업로드)도 이 메서드를 거침
+  - 검증: 가짜 서버로 토큰 `  abc123  ` → `Bearer abc123`(앞뒤 공백 제거), 토큰 없음 → 헤더 없음
+- **API 요청 본문 형식 확정:** `{"keyValueListDTO": {"keyValueDTO": [{"key": …, "value": …}, …]}}` — `SystemApiClient.buildKeyValueRequest(lstKeyValues)` 추가, `getServerData`는 `systemId`, `TYPE`(TASK_TYPE 값, 예 `CRAWLING`)을 이 형식으로 보냄 (이전 `{"systemId", "type"}`)
+  - 검증: 가짜 서버로 본문 `{"keyValueListDTO": {"keyValueDTO": [{"key": "systemId", "value": "SYS1"}, {"key": "TYPE", "value": "CRAWLING"}]}}` 확인
+- **API 공통 헤더 `User-Agent: Launcher`:** `SystemApiClient.addCommonHeaders(oRequest)` 추가 (User-Agent + `addAuthHeader()`), `postJson`이 이 메서드를 사용 — 앞으로의 API도 `addCommonHeaders()`를 거침
+  - 검증: 가짜 서버에서 토큰 있음 → (`Bearer abc123`, `Launcher`), 토큰 없음 → (없음, `Launcher`)
+- **API 응답 해석을 부른 쪽으로 이동:** `SystemApiClient.postJson`·`getServerData`는 응답 본문 문자열을 그대로 돌려줌 (JSON 파싱 삭제). `CrawlingRunner._parseServerData(strResponse)` 추가 — JSON 파싱, 객체가 아니면 ValueError (`ERROR_NOT_OBJECT`를 CrawlingRunner로 이동). 실패 처리(N·ERR)는 기존과 같음
+  - 검증: 가짜 서버 응답이 str로 반환, 파싱 결과 dict, `[1,2]` → ValueError, JSON 아님 → JSONDecodeError
+- **서버 응답 keyValueListDTO 파싱 → ManageTestTaskList에 저장**
+  - `CrawlingRunner._parseServerData()`: 응답 `keyValueListDTO.keyValueDTO`의 `[{key, value}]` → map `{key: value 문자열}` (null → 빈 문자열, keyValueListDTO가 없으면 빈 map)
+  - `ManageTestTaskList`: 멤버변수 `m_mapServerData = {}` (생성 때·`startTask` 때 새 map), `setServerData(mapData)`·`getServerData()`·`getServerValue(strKey)` 추가
+  - `CrawlingRunner`: 자체 `m_mapServerData` 삭제, `_storeServerData` → `_applyServerData`(작업 객체에 systemNm·systemUrl 반영), `_getServerValue()`는 `oTaskManager.getServerValue()` 사용
+  - 검증: keyValueListDTO 응답 → map·ManageTestTaskList 저장·작업 객체 반영 확인, 숫자 값 → 문자열, null → 빈 문자열, resultDTO만 있는 응답 → 빈 map → systemUrl 없음 ValueError
+- **서버 정보 → TEST_COMM_LIST 업데이트 (크롤링 3단계):** 크롤링 URL이 없어 서버 API로 받아오는 것이므로, 이미 저장된 시스템 줄(UPR_DIV_KEY `PL_UI_SYSTEM_INFO` + META_KEY systemId)을 **업데이트만** 함 (등록 안 함)
+  - `systemNm` → DIS_NM, `systemUrl` → ALIAS_NM, 수정일 기록 — META_VALUE·VALUE_DESC는 그대로
+  - SQL `updateTestCommName`(mainSql.xml), `TestCommDAO.updateTestCommName()` 추가, `DatabaseUtil.executeUpdate()`가 바뀐 줄 수를 돌려줌
+  - 해당 systemId 줄이 없으면 경고 로그만 남기고 계속 진행
+  - `CrawlingRunner._saveServerData()`·`_createSystemInfo()` 추가 (`_saveSystemInfo`도 `_createSystemInfo` 사용)
+  - `ManageTestTaskList.getServerValue()`: 키를 대소문자 구분 없이 찾음 (`SystemNm`·`systemURL`도 인식)
+  - 검증: 임시 DB에서 기존 줄 → DIS_NM·ALIAS_NM·수정일만 바뀌고 META_VALUE·VALUE_DESC 유지, `SystemNm`·`systemURL` 키 인식, 없는 systemId → 경고·등록 안 함
+- **시스템 정보 저장(4단계 `_saveSystemInfo`)도 업데이트만:** TEST_COMM_LIST는 1줄 = 1시스템, 런처는 등록(insert)하지 않음. `updateTestComm`(META_VALUE `loginYn:…,expMin:…`·VALUE_DESC·수정일), 줄이 없으면 경고 로그만. `TestCommDAO.updateTestComm()`이 바뀐 줄 수를 돌려줌. 줄 생성은 아래 `_createSystemInfoIfAbsent()`에서만
+  - 검증: 임시 DB에서 loginYn N → `loginYn:N,expMin:0`·VALUE_DESC 없음, loginYn Y → `loginYn:Y,expMin:20`·`sessionSaveDt:…`, 없는 systemId → 경고·줄 수 1 그대로
+- **시스템 줄 최초 생성:** `CrawlingRunner._createSystemInfoIfAbsent()` — 크롤링 시작(서버 API 호출 전)에 systemId로 TEST_COMM_LIST 조회(`selectTestComm`), **없을 때만** `insertTestComm`(META_KEY = systemId, UPR_DIV_KEY `PL_UI_SYSTEM_INFO`, 등록일). 이후 3·4단계는 모두 업데이트
+- 서버 정보 API 경로 변경: `SystemApiClient.SERVER_DATA_PATH` `/api/launcher/getServerData` → `/api/ext/retvUiTestInfo`
+
 ## 다음 할 일
 - [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
 - [ ] 크롤링 6단계 결과 보내기: 서버 API `sendCrawlingRslt(strDomain, strRequest)`(결과 json) → `uploadMultiFiles(...)`(결과 파일) — 지금은 콘솔에 "보내기"만
-- [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/launcher/getServerData`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기
+- [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/ext/retvUiTestInfo`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기
 - [ ] 크롤링에서 받은 시스템 이름(CHORD_NM)·URL(CHORD_SBST)을 DB에도 저장할지 (지금은 실행 중 객체에만)
 - [ ] 서버 API 연동: 예약 조회, **API 토큰 인증**(설정 [인증] — 지금은 임시) (주소·요청·응답 형식 필요)
 - [ ] SYS_TRTR_ID(수행인)에 넣을 값 결정 (예: 토큰 인증 결과의 사용자 아이디)
