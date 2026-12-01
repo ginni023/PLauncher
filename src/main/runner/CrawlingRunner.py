@@ -12,9 +12,11 @@ from database.TestCommDAO import TestCommDAO
 from dto.TestCommDTO import TestCommDTO
 from engine.LaunchUrlParser import LaunchUrlParser
 from engine.SystemApiClient import SystemApiClient
+from runner.CrawlingResultSender import CrawlingResultSender
 from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
 from util.DateUtil import DateUtil
+from util.MetaValueUtil import MetaValueUtil
 from util.PathUtil import PathUtil
 from util.StringUtil import StringUtil
 
@@ -29,7 +31,10 @@ class CrawlingRunner:
 	LOGIN_YES = "Y"
 	UPR_DIV_KEY_SYSTEM_INFO = "PL_UI_SYSTEM_INFO"
 	META_VALUE_NO_LOGIN = "loginYn:N,expMin:0"
-	META_VALUE_LOGIN = "loginYn:Y,expMin:20"
+	META_VALUE_LOGIN_PREFIX = "loginYn:Y,expMin:"
+	DEFAULT_EXP_MIN = "20"
+	META_KEY_EXP_MIN = "expMin"
+	META_KEY_SESSION_SAVE_DT = "sessionSaveDt"
 	VALUE_DESC_SESSION_PREFIX = "sessionSaveDt:"
 	CANCEL_CHECK_SECONDS = 0.5
 	SUCCESS_STATUSES = (Status.COMPLETED, Status.MAX_STATES)
@@ -41,15 +46,16 @@ class CrawlingRunner:
 	ERROR_NO_SYSTEM_URL ="서버 정보에 시스템 URL(systemUrl)이 없습니다."
 	ERROR_LOGIN_FAILED = "로그인 실패 : "
 	ERROR_CRAWL_FAILED = "크롤링 실패 : "
-	MESSAGE_SEND = "보내기"
 
 	def __init__(self, oTask, oConfig, oStopEvent, oTaskManager):
 		self.m_oTask = oTask
 		self.m_oConfig = oConfig
 		self.m_oStopEvent = oStopEvent
 		self.m_oTaskManager = oTaskManager
+		self.m_oSystemInfo = None
 		self.m_oEngine = None
 		self.m_oDoneEvent = None
+		self.m_strOutputDir = ""
 
 	@staticmethod
 	def run(oTask, oConfig, oStopEvent, oTaskManager):
@@ -57,8 +63,10 @@ class CrawlingRunner:
 		oRunner.execute()
 
 	def initMembers(self):
+		self.m_oSystemInfo = None
 		self.m_oEngine = None
 		self.m_oDoneEvent = threading.Event()
+		self.m_strOutputDir = ""
 
 	def execute(self):
 		self.initMembers()
@@ -72,7 +80,7 @@ class CrawlingRunner:
 		strDomain = LaunchUrlParser.getParam(mapParams, LaunchUrlParser.PARAM_DOMAIN)
 		strSystemId = self.m_oTask.getStrChordId()
 		strType = self.m_oTask.getStrTaskType()
-		self._createSystemInfoIfAbsent()
+		self._loadSystemInfo()
 		CrawlingRunner.LOGGER.info("crawling 2 server data : %s, %s, %s", strDomain, strSystemId, strType)
 		strResponse = SystemApiClient.getServerData(strDomain, strSystemId, strType)
 		mapData = self._parseServerData(strResponse)
@@ -83,11 +91,13 @@ class CrawlingRunner:
 		if self._isStopped():
 			return
 		self._createEngine()
-		strLoginYn = self._getServerValue(CrawlingRunner.KEY_LOGIN_YN)
-		bLoginRequired = StringUtil.equalsIgnoreCase(strLoginYn, CrawlingRunner.LOGIN_YES)
+		bLoginRequired = self._isLoginRequired()
 		CrawlingRunner.LOGGER.info("crawling 4 login required : %s", bLoginRequired)
 		if bLoginRequired:
-			if not self._login():
+			if self._isSessionValid():
+				CrawlingRunner.LOGGER.info("crawling 4-2 session valid, skip login : %s",
+										   self.m_oSystemInfo.getStrValueDesc())
+			elif not self._login():
 				return
 		else:
 			self._saveSystemInfo(CrawlingRunner.META_VALUE_NO_LOGIN, None)
@@ -135,7 +145,8 @@ class CrawlingRunner:
 		strConfigPath = os.path.join(PathUtil.getAppDir(), CrawlingRunner.CRAWLER_CONFIG_FILE_NAME)
 		oCrawlerConfig = CrawlerConfig.load(strConfigPath)
 		oCrawlerConfig.set_auth_dir(CrawlingRunner._toAppPath(oCrawlerConfig.get_auth_dir()))
-		oCrawlerConfig.set_output_dir(CrawlingRunner._toAppPath(oCrawlerConfig.get_output_dir()))
+		self.m_strOutputDir = CrawlingRunner._toAppPath(oCrawlerConfig.get_output_dir())
+		oCrawlerConfig.set_output_dir(self.m_strOutputDir)
 		oCrawlerConfig.set_start_url(self._getServerValue(CrawlingRunner.KEY_SYSTEM_URL))
 		self.m_oEngine = CrawlerEngine(oCrawlerConfig)
 		oThread = threading.Thread(target=self._watchCancel, name="CrawlingCancelWatcher", daemon=True)
@@ -162,7 +173,7 @@ class CrawlingRunner:
 				self._setFail(CrawlingRunner.ERROR_LOGIN_FAILED + strReason)
 			return False
 		strValueDesc = CrawlingRunner.VALUE_DESC_SESSION_PREFIX + DateUtil.getNowDateTime()
-		self._saveSystemInfo(CrawlingRunner.META_VALUE_LOGIN, strValueDesc)
+		self._saveSystemInfo(self._buildMetaValue(True), strValueDesc)
 		return True
 
 	def _crawl(self, bLoginRequired):
@@ -176,43 +187,80 @@ class CrawlingRunner:
 		return None
 
 	def _sendResult(self, strDomain, oResult):
-		strMessage = CrawlingRunner.MESSAGE_SEND + " : " + strDomain + " (" + str(oResult.output_dir) + ")"
-		CrawlingRunner.LOGGER.info("crawling 6 %s", strMessage)
-		print(strMessage)
+		strSystemId = self.m_oTask.getStrChordId()
+		strType = self.m_oTask.getStrTaskType()
+		nMaxBytes = self.m_oConfig.getApiMaxSizeBytes()
+		CrawlingRunner.LOGGER.info("crawling 6 send json result : %s, %s, %s (%s)", strDomain, strSystemId, strType,
+								   oResult.output_dir)
+		lstResponses = CrawlingResultSender.sendJsonResult(strDomain, strSystemId, strType, self.m_strOutputDir,
+														   nMaxBytes)
+		CrawlingRunner.LOGGER.info("crawling 6 send json result done : %d times", len(lstResponses))
 
-	def _createSystemInfo(self):
-		oComm = TestCommDTO()
-		oComm.setStrMetaKey(self.m_oTask.getStrChordId())
-		oComm.setStrUprDivKey(CrawlingRunner.UPR_DIV_KEY_SYSTEM_INFO)
-		oComm.setStrDisNm(self._getServerValue(CrawlingRunner.KEY_SYSTEM_NM))
-		oComm.setStrAliasNm(self._getServerValue(CrawlingRunner.KEY_SYSTEM_URL))
-		return oComm
-
-	def _createSystemInfoIfAbsent(self):
+	def _loadSystemInfo(self):
 		oComm = TestCommDTO()
 		oComm.setStrMetaKey(self.m_oTask.getStrChordId())
 		oComm.setStrUprDivKey(CrawlingRunner.UPR_DIV_KEY_SYSTEM_INFO)
 		oSaved = TestCommDAO.selectTestComm(oComm)
 		if oSaved is not None:
-			CrawlingRunner.LOGGER.info("crawling 2 system info found : %s", oComm.getStrMetaKey())
+			self.m_oSystemInfo = oSaved
+			CrawlingRunner.LOGGER.info("crawling 2 system info found : %s (%s)", oSaved.getStrMetaKey(),
+									   oSaved.getStrMetaValue())
 			return
 		oComm.setStrSysRecdCretDt(DateUtil.getNowDateTime())
 		TestCommDAO.insertTestComm(oComm)
+		self.m_oSystemInfo = oComm
 		CrawlingRunner.LOGGER.info("crawling 2 system info created : %s", oComm.getStrMetaKey())
 
 	def _saveServerData(self):
-		oComm = self._createSystemInfo()
+		oComm = self.m_oSystemInfo
+		oComm.setStrDisNm(self._getServerValue(CrawlingRunner.KEY_SYSTEM_NM))
+		oComm.setStrAliasNm(self._getServerValue(CrawlingRunner.KEY_SYSTEM_URL))
+		oComm.setStrMetaValue(self._buildMetaValue(self._isLoginRequired()))
 		oComm.setStrSysRecdChgDt(DateUtil.getNowDateTime())
-		nUpdated = TestCommDAO.updateTestCommName(oComm)
+		nUpdated = TestCommDAO.updateTestCommServerData(oComm)
 		if nUpdated == 0:
 			CrawlingRunner.LOGGER.warning("crawling 3 server data not updated, no saved system : %s",
 										  oComm.getStrMetaKey())
 			return
-		CrawlingRunner.LOGGER.info("crawling 3 server data updated : %s (%s, %s)", oComm.getStrMetaKey(),
-								   oComm.getStrDisNm(), oComm.getStrAliasNm())
+		CrawlingRunner.LOGGER.info("crawling 3 server data updated : %s (%s, %s, %s)", oComm.getStrMetaKey(),
+								   oComm.getStrDisNm(), oComm.getStrAliasNm(), oComm.getStrMetaValue())
+
+	def _buildMetaValue(self, bLoginRequired):
+		if not bLoginRequired:
+			return CrawlingRunner.META_VALUE_NO_LOGIN
+		return CrawlingRunner.META_VALUE_LOGIN_PREFIX + str(self._getExpMinutes())
+
+	def _getSavedExpMin(self):
+		return MetaValueUtil.findItem(self.m_oSystemInfo.getStrMetaValue(), CrawlingRunner.META_KEY_EXP_MIN)
+
+	def _getExpMinutes(self):
+		strExpMin = self._getSavedExpMin()
+		if not StringUtil.isPositiveInteger(strExpMin):
+			strExpMin = CrawlingRunner.DEFAULT_EXP_MIN
+		return int(strExpMin)
+
+	def _isSessionValid(self):
+		strSaveDt = MetaValueUtil.findItem(self.m_oSystemInfo.getStrValueDesc(), CrawlingRunner.META_KEY_SESSION_SAVE_DT)
+		if StringUtil.isEmpty(strSaveDt):
+			CrawlingRunner.LOGGER.info("crawling 4-2 no saved session, login")
+			return False
+		oSaveDt = DateUtil.parseDateTime(strSaveDt)
+		if oSaveDt is None:
+			CrawlingRunner.LOGGER.warning("crawling 4-2 invalid session save time, login : %s", strSaveDt)
+			return False
+		nExpMinutes = self._getExpMinutes()
+		oExpireDt = DateUtil.addMinutes(oSaveDt, nExpMinutes)
+		bValid = oExpireDt > DateUtil.getNow()
+		CrawlingRunner.LOGGER.info("crawling 4-2 session save %s + %d min, valid : %s", strSaveDt, nExpMinutes,
+								   bValid)
+		return bValid
+
+	def _isLoginRequired(self):
+		strLoginYn = self._getServerValue(CrawlingRunner.KEY_LOGIN_YN)
+		return StringUtil.equalsIgnoreCase(strLoginYn, CrawlingRunner.LOGIN_YES)
 
 	def _saveSystemInfo(self, strMetaValue, strValueDesc):
-		oComm = self._createSystemInfo()
+		oComm = self.m_oSystemInfo
 		oComm.setStrMetaValue(strMetaValue)
 		oComm.setStrValueDesc(strValueDesc)
 		oComm.setStrSysRecdChgDt(DateUtil.getNowDateTime())

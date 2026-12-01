@@ -17,6 +17,8 @@ class LogUtil:
 	ENCODING = "utf-8"
 	MESSAGE_UNCAUGHT = "uncaught error"
 	MESSAGE_THREAD_UNCAUGHT = "uncaught error in thread : %s"
+	FILE_ONLY_LOGGER_NAME = "fileOnly"
+	FILE_ONLY_SEPARATOR = "."
 
 	s_bInitialized = False
 
@@ -30,7 +32,11 @@ class LogUtil:
 		oFormatter = logging.Formatter(LogUtil.LOG_FORMAT)
 		oRootLogger = logging.getLogger()
 		oRootLogger.setLevel(logging.INFO)
-		oRootLogger.addHandler(LogUtil._createFileHandler(oFormatter))
+		oFileHandler = LogUtil._createFileHandler(oFormatter)
+		oRootLogger.addHandler(oFileHandler)
+		oFileOnlyLogger = logging.getLogger(LogUtil.FILE_ONLY_LOGGER_NAME)
+		oFileOnlyLogger.propagate = False
+		oFileOnlyLogger.addHandler(oFileHandler)
 		if sys.stderr is not None:
 			oConsoleHandler = logging.StreamHandler(sys.stderr)
 			oConsoleHandler.setFormatter(oFormatter)
@@ -38,6 +44,10 @@ class LogUtil:
 		sys.excepthook = LogUtil._handleUncaught
 		threading.excepthook = LogUtil._handleThreadUncaught
 		LogUtil.s_bInitialized = True
+
+	@staticmethod
+	def getFileOnlyLogger(strName):
+		return logging.getLogger(LogUtil.FILE_ONLY_LOGGER_NAME + LogUtil.FILE_ONLY_SEPARATOR + strName)
 
 	@staticmethod
 	def _createFileHandler(oFormatter):

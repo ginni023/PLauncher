@@ -13,6 +13,8 @@ class LauncherConfig:
 	FILE_HEADER = "K-TOPIA Launcher configuration"
 	VERSION_FILE_NAME = ".launcher"
 	VERSION_FILE_ENCODING = "utf-8-sig"
+	VERSION_FILE_WRITE_ENCODING = "utf-8"
+	DEFAULT_VERSION = "1.0"
 	YES = "Y"
 	NO = "N"
 
@@ -26,17 +28,20 @@ class LauncherConfig:
 	MINIMIZE_IND = "MINIMIZE_IND"
 	SAVE_PATH = "SAVE_PATH"
 	RESERVATION_CHECK_TIME = "RESERVATION_CHECK_TIME"
+	API_MAX_SIZE_MB = "API_MAX_SIZE_MB"
 
 	KEY_ORDER = (
 		RESERVATION_SYSTEM, INSTALL_PATH, LINK_REGST_IND, RESERVATION_USE, API_TOKEN,
-		NODEJS_PATH, PLAYWRIGHT_PATH, MINIMIZE_IND, SAVE_PATH, RESERVATION_CHECK_TIME,
+		NODEJS_PATH, PLAYWRIGHT_PATH, MINIMIZE_IND, SAVE_PATH, RESERVATION_CHECK_TIME, API_MAX_SIZE_MB,
 	)
 	AUTO_PATH_KEYS = (INSTALL_PATH, NODEJS_PATH, PLAYWRIGHT_PATH, SAVE_PATH)
 	FLAG_KEYS = (LINK_REGST_IND, RESERVATION_USE, MINIMIZE_IND)
 	SECRET_KEYS = (API_TOKEN,)
 
-	DEFAULT_RESERVATION_SYSTEM = "http://www.ktopia.co.kr"
+	DEFAULT_RESERVATION_SYSTEM = "http://localhost:8082/"
 	DEFAULT_RESERVATION_CHECK_TIME = 5
+	DEFAULT_API_MAX_SIZE_MB = 20
+	BYTES_PER_MB = 1024 * 1024
 	NODEJS_DIR_NAME = "node"
 	PLAYWRIGHT_DIR_NAME = "playwright"
 	SAVE_DIR_NAME = "screenShot"
@@ -57,10 +62,16 @@ class LauncherConfig:
 	def readLauncherVersion():
 		strPath = LauncherConfig.getVersionFilePath()
 		if not os.path.isfile(strPath):
-			return ""
+			LauncherConfig.createVersionFile(strPath)
 		with open(strPath, "r", encoding=LauncherConfig.VERSION_FILE_ENCODING) as oFile:
 			strContent = oFile.read()
 		return strContent.strip()
+
+	@staticmethod
+	def createVersionFile(strPath):
+		with open(strPath, "w", encoding=LauncherConfig.VERSION_FILE_WRITE_ENCODING) as oFile:
+			oFile.write(LauncherConfig.DEFAULT_VERSION)
+		LauncherConfig.LOGGER.info("version file created with default %s : %s", LauncherConfig.DEFAULT_VERSION, strPath)
 
 	@staticmethod
 	def getDefaultValues():
@@ -76,6 +87,7 @@ class LauncherConfig:
 		mapDefaults[LauncherConfig.MINIMIZE_IND] = LauncherConfig.NO
 		mapDefaults[LauncherConfig.SAVE_PATH] = os.path.join(strAppDir, LauncherConfig.SAVE_DIR_NAME)
 		mapDefaults[LauncherConfig.RESERVATION_CHECK_TIME] = str(LauncherConfig.DEFAULT_RESERVATION_CHECK_TIME)
+		mapDefaults[LauncherConfig.API_MAX_SIZE_MB] = str(LauncherConfig.DEFAULT_API_MAX_SIZE_MB)
 		return mapDefaults
 
 	def load(self):
@@ -125,3 +137,12 @@ class LauncherConfig:
 		if StringUtil.isPositiveInteger(strValue):
 			return int(strValue)
 		return LauncherConfig.DEFAULT_RESERVATION_CHECK_TIME
+
+	def getApiMaxSizeMb(self):
+		strValue = self.getValue(LauncherConfig.API_MAX_SIZE_MB)
+		if StringUtil.isPositiveInteger(strValue):
+			return int(strValue)
+		return LauncherConfig.DEFAULT_API_MAX_SIZE_MB
+
+	def getApiMaxSizeBytes(self):
+		return self.getApiMaxSizeMb() * LauncherConfig.BYTES_PER_MB

@@ -8,7 +8,7 @@ class TestCommDAO:
 	SQL_SELECT_TEST_COMM = "selectTestComm"
 	SQL_INSERT_TEST_COMM = "insertTestComm"
 	SQL_UPDATE_TEST_COMM = "updateTestComm"
-	SQL_UPDATE_TEST_COMM_NAME = "updateTestCommName"
+	SQL_UPDATE_TEST_COMM_SERVER_DATA = "updateTestCommServerData"
 	BIND_UPR_DIV_KEY = "upr_Div_Key"
 
 	def __init__(self):
@@ -39,5 +39,5 @@ class TestCommDAO:
 		return DatabaseUtil.executeUpdate(TestCommDAO.SQL_UPDATE_TEST_COMM, oComm.toParams())
 
 	@staticmethod
-	def updateTestCommName(oComm):
-		return DatabaseUtil.executeUpdate(TestCommDAO.SQL_UPDATE_TEST_COMM_NAME, oComm.toParams())
+	def updateTestCommServerData(oComm):
+		return DatabaseUtil.executeUpdate(TestCommDAO.SQL_UPDATE_TEST_COMM_SERVER_DATA, oComm.toParams())

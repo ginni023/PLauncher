@@ -3,14 +3,18 @@ import logging
 import urllib.error
 import urllib.request
 
+from util.LogUtil import LogUtil
 from util.StringUtil import StringUtil
 
 
 class SystemApiClient:
 
 	LOGGER = logging.getLogger(__name__)
+	FILE_LOGGER = LogUtil.getFileOnlyLogger(__name__)
 	SERVER_DATA_PATH = "/api/ext/retvUiTestInfo"
+	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
+	SEND_TIMEOUT_SECONDS = 120
 	HEADER_CONTENT_TYPE = "Content-Type"
 	HEADER_AUTHORIZATION = "Authorization"
 	HEADER_USER_AGENT = "User-Agent"
@@ -75,6 +79,13 @@ class SystemApiClient:
 		return SystemApiClient.postJson(strUrl, mapRequest)
 
 	@staticmethod
+	def sendCrawlingRslt(strDomain, lstKeyValues):
+		SystemApiClient.LOGGER.info("sendCrawlingRslt domain : [%s] items : %d", strDomain, len(lstKeyValues))
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_CRAWLING_RSLT_PATH)
+		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
+		return SystemApiClient.postJson(strUrl, mapRequest, SystemApiClient.SEND_TIMEOUT_SECONDS)
+
+	@staticmethod
 	def buildKeyValueRequest(lstKeyValues):
 		lstKeyValueDto = []
 		for tKeyValue in lstKeyValues:
@@ -110,15 +121,16 @@ class SystemApiClient:
 		return bHasToken
 
 	@staticmethod
-	def postJson(strUrl, mapRequest):
+	def postJson(strUrl, mapRequest, nTimeoutSeconds=REQUEST_TIMEOUT_SECONDS):
 		strBody = json.dumps(mapRequest, ensure_ascii=False)
 		byBody = strBody.encode(SystemApiClient.ENCODING)
 		oRequest = urllib.request.Request(strUrl, data=byBody, method=SystemApiClient.METHOD_POST)
 		oRequest.add_header(SystemApiClient.HEADER_CONTENT_TYPE, SystemApiClient.CONTENT_TYPE_JSON)
 		bHasToken = SystemApiClient.addCommonHeaders(oRequest)
-		SystemApiClient.LOGGER.info("api request : %s %s (token %s)", strUrl, strBody, bHasToken)
+		SystemApiClient.LOGGER.info("api request : %s %d bytes (token %s)", strUrl, len(byBody), bHasToken)
+		SystemApiClient.FILE_LOGGER.info("api request body : %s %s", strUrl, strBody)
 		try:
-			with urllib.request.urlopen(oRequest, timeout=SystemApiClient.REQUEST_TIMEOUT_SECONDS) as oResponse:
+			with urllib.request.urlopen(oRequest, timeout=nTimeoutSeconds) as oResponse:
 				byResponse = oResponse.read()
 		except urllib.error.HTTPError as oException:
 			strErrorBody = oException.read().decode(SystemApiClient.ENCODING, errors="replace")

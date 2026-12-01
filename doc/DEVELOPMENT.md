@@ -18,7 +18,7 @@
   - 시작 시 폴더·파일·테이블이 없으면 자동 생성, 연결마다 외래키 활성화
 - **설정 파일:** `config.properties` (실행 파일과 같은 폴더)
 - **로그:** `log\ktopia.log` (실행 파일과 같은 폴더, 5MB × 5개 순환)
-- **현재 버전:** 1.0 — 프로젝트 루트의 `.launcher` 파일에 저장 (빌드 시 `dist\`로 복사, 런처가 시작할 때 읽음)
+- **현재 버전:** 1.0 — 프로젝트 루트의 `.launcher` 파일에 저장 (빌드 시 `dist\`로 복사, 런처가 시작할 때 읽음 — 파일이 없으면 `1.0`으로 자동 생성)
 
 ## 폴더 구조
 ```
@@ -44,17 +44,18 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 │  │  └─ code/                     #   코드값: TaskStatus, TaskType, DtlType, TaskResult(Y/N)
 │  ├─ runner/                      # 실행기
 │  │  ├─ UiTestRunner.py           #   UI TEST(Playwright) — 현재 임시 구현
-│  │  └─ CrawlingRunner.py         #   크롤링 — whl crawling 패키지의 CrawlerEngine 사용 (결과 보내기는 임시)
+│  │  ├─ CrawlingResultSender.py   #   크롤링 결과 json 보내기 (용량 넘으면 나눠서)
+│  │  └─ CrawlingRunner.py         #   크롤링 — whl crawling 패키지의 CrawlerEngine 사용 (결과 json 보내기 구현, 파일 보내기 예정)
 │  ├─ ui/                          # 화면
 │  │  ├─ dialog/                   #   창: WorkDialog(메인), ChildDialog(모달 공통), TaskHistoryDialog(목록 공통),
-│  │  │                            #       TaskListDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog
+│  │  │                            #       TaskListDialog, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog
 │  │  ├─ TrayIcon.py               #   트레이
 │  │  ├─ IconFactory.py            #   창·트레이 아이콘
 │  │  ├─ UiAction.py               #   UI 요청 종류
 │  │  └─ UiTheme.py                #   테마·글꼴·상태 색 규칙
 │  ├─ dto/                         # 객체: TestTaskDTO, TestTaskDtlDTO, TestCommDTO
 │  ├─ database/                    # DB: DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO
-│  ├─ util/                        # 공통: Util(makeTaskId), PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil
+│  ├─ util/                        # 공통: Util(makeTaskId), PathUtil, StringUtil, DateUtil, MetaValueUtil, FileUtil, LogUtil, PropertiesUtil
 │  └─ secure/                      # 보안 (비어 있음 — 인증·암호화가 생기면 사용)
 ├─ lib/                           # 설치용 Python 패키지 원본(whl) — 실행 중에 읽지 않음, 배포 폴더에 넣지 않음
 │  ├─ crawling-0.1.0-py3-none-any.whl          # 크롤러 (D:\pefer\crawling-py 에서 빌드)
@@ -139,7 +140,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | `updateTestTaskDtlResult` | U | 동작 결과·상태·결과 상세·에러 CLASS·에러 메시지 변경, 조건 TASK_ID + DATA_SEQ + ACT_NO |
 | `insertTestComm` | I | 공통 정보 등록 (SYS_RECD_CHG_DT 제외 — 수정일은 updateTestComm에서만) |
 | `updateTestComm` | U | 공통 정보 수정 (수정일·제목·추가 제목·값·상세 설명), 조건 UPR_DIV_KEY + META_KEY |
-| `updateTestCommName` | U | 제목·추가 제목만 수정 (수정일·DIS_NM·ALIAS_NM, 값·상세 설명은 그대로), 조건 UPR_DIV_KEY + META_KEY |
+| `updateTestCommServerData` | U | 서버 정보 반영 (수정일·DIS_NM·ALIAS_NM·META_VALUE, 상세 설명은 그대로), 조건 UPR_DIV_KEY + META_KEY |
 | `selectTestCommList` | S | 구분키(UPR_DIV_KEY)의 공통 정보 목록, META_KEY 순 |
 | `selectTestComm` | S | 공통 정보 1건 (UPR_DIV_KEY + META_KEY) |
 
@@ -458,10 +459,65 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 - **시스템 줄 최초 생성:** `CrawlingRunner._createSystemInfoIfAbsent()` — 크롤링 시작(서버 API 호출 전)에 systemId로 TEST_COMM_LIST 조회(`selectTestComm`), **없을 때만** `insertTestComm`(META_KEY = systemId, UPR_DIV_KEY `PL_UI_SYSTEM_INFO`, 등록일). 이후 3·4단계는 모두 업데이트
 - 서버 정보 API 경로 변경: `SystemApiClient.SERVER_DATA_PATH` `/api/launcher/getServerData` → `/api/ext/retvUiTestInfo`
 
+### 2026-12-01
+- **서버 정보의 `loginYn`도 TEST_COMM_LIST에 저장 (크롤링 3단계):** `_saveServerData()`가 DIS_NM·ALIAS_NM과 함께 META_VALUE도 업데이트 — `loginYn` Y → `loginYn:Y,expMin:20`, 그 외(N·없음) → `loginYn:N,expMin:0` (4단계와 같은 값). VALUE_DESC(세션 저장 일시)는 그대로
+  - SQL `updateTestCommName` → `updateTestCommServerData`(META_VALUE 추가), `TestCommDAO.updateTestCommName()` → `updateTestCommServerData()`
+  - `CrawlingRunner._isLoginRequired()` 추가 (3·4단계 공용, 키 대소문자 구분 없음)
+  - 검증: 임시 DB에서 loginYn Y → `loginYn:Y,expMin:20`, `LOGINYN`=`n` → `loginYn:N,expMin:0`, 키 없음 → `loginYn:N,expMin:0`, 세 경우 모두 VALUE_DESC 유지
+- **expMin은 저장된 값 유지:** loginYn Y일 때 META_VALUE의 expMin은 DB에 저장된 값을 조회해서 그대로 씀 (예: `loginYn:Y,expMin:40` → 40 유지). 저장된 expMin이 없거나 양의 정수가 아니면(0 포함) 기본값 20. loginYn N은 `loginYn:N,expMin:0`
+  - `CrawlingRunner._buildMetaValue(bLoginRequired)`·`_findSavedExpMin()` 추가 — 3단계(`_saveServerData`)·4단계(로그인 후 세션 저장) 모두 사용. 상수 `META_VALUE_LOGIN` → `META_VALUE_LOGIN_PREFIX` + `DEFAULT_EXP_MIN`
+  - 검증: 새 줄 → 20, 저장 40 → 40(3단계·로그인 저장 모두), 저장 0·expMin 없음 → 20, ` expMin : 35`(공백) → 35, N → `expMin:0`
+- **시스템 줄은 한 번만 조회:** `_createSystemInfoIfAbsent()` → `_loadSystemInfo()` — 크롤링 시작 때 한 번 조회한 줄(없으면 생성한 줄)을 멤버변수 `m_oSystemInfo`에 보관. 3단계(`_saveServerData`)·4단계(`_saveSystemInfo`)·expMin 확인(`_getSavedExpMin`)은 DB를 다시 조회하지 않고 이 객체를 고쳐서 업데이트. `_createSystemInfo()`·`_findSavedExpMin()` 삭제
+  - 검증: 한 번 실행(2-0~4단계)에 `selectTestComm` 1회, 위 expMin 7가지 결과 동일
+- loginYn N이면 저장된 expMin과 상관없이 `expMin:0`으로 바꾸는 것으로 **확정** (코드 변경 없음)
+- **로그인 로직: 저장된 세션이 유효하면 로그인 생략** (크롤링 4단계)
+  - loginYn N: 로그인 프로세스를 아예 하지 않음 (기존과 같음)
+  - loginYn Y: `CrawlingRunner._isSessionValid()` — 처음 조회한 줄(`m_oSystemInfo`)의 VALUE_DESC `sessionSaveDt`가 null·빈 값·형식 오류면 바로 로그인. `sessionSaveDt + expMin(분) > 현재 시각`이면 세션 유효 → 로그인 생략, 저장된 세션 json으로 크롤링(`crawl(login_required=True)`). 만료면 로그인 → 크롤러가 세션 저장 → `sessionSaveDt` 업데이트
+  - **확정:** 세션 저장 일시 + expMin > 현재 시각이면 유효 → 로그인 생략, 만료되면 로그인 (처음 받은 명세의 부등호 방향을 사용자가 정정함)
+  - expMin은 저장된 값(없으면 20) 사용 — `_getExpMinutes()`. VALUE_DESC·META_VALUE 항목 읽기는 `_findMetaItem(strText, strKey)`로 통일 (이후 `MetaValueUtil.findItem`으로 옮김)
+  - `DateUtil.getNow()`·`parseDateTime()`·`addMinutes()` 추가
+  - 검증: 세션 null·빈 값·형식 오류 → 로그인, 5분 전 저장(20분) → 생략, 25분 전(20분) → 로그인, 25분 전(40분) → 생략, 15분 전(expMin 없음 → 20) → 생략. expMin 저장 규칙 7가지 결과 동일
+- **`.launcher` 파일이 없으면 자동 생성:** `LauncherConfig.readLauncherVersion()`이 버전 파일을 못 찾으면 `createVersionFile()`로 기본 버전 `1.0`(`DEFAULT_VERSION`)을 써서 만든 뒤 읽음 → init 1단계 버전 체크가 그대로 진행됨. "버전 파일(.launcher) 없음"은 파일이 비어 있을 때만
+  - 배포 때 `.launcher`를 빠뜨려도 exe 옆에 생성됨
+  - 검증: 임시 폴더에서 첫 호출 → 파일 생성·`1.0`, 두 번째 호출 → 기존 파일에서 `1.0`
+- **UI 시스템 관리 창 추가 (트레이 "시스템 목록(S)"):** `SystemListDialog` — 제목 "UI 시스템 관리", 모양은 작업목록과 같음. 데이터는 `TestCommDAO.selectTestCommList("PL_UI_SYSTEM_INFO")`
+  - 컬럼: No, 시스템명(DIS_NM), URL(ALIAS_NM), 설정(`⚙ 설정` 버튼 칸), 유효기간(sessionSaveDt + expMin — `~ 만료시각 (N분)` 초록 / `만료 …` 빨강 / `세션 없음 (N분)` / loginYn N이면 `로그인 없음`)
+  - 설정 버튼은 처음엔 "준비 중" 안내만 → 아래 시스템 수정 창으로 바뀜
+  - `UiAction.SYSTEM_LIST`, `KtopiaLauncher._dispatchUiAction`, `WorkDialog.openSystemList()` 추가
+  - `CrawlingRunner._findMetaItem()` → 공용 `util/MetaValueUtil.findItem()`으로 옮김 (창과 크롤링이 같이 씀). `DateUtil.formatDateTime()` 추가
+  - 검증: 샘플 4줄(유효·세션 없음·만료·로그인 없음) 표시·색상 확인, 세션 판단 7가지 결과 동일
+- **시스템 수정 창 추가 ([설정] 버튼):** `SystemEditDialog` — 시스템명·URL은 disabled 텍스트 박스, **세션 유효기간(분)만 수정**. 1 이상의 숫자이고 바뀌었을 때만 [저장]. 저장은 그 줄을 다시 조회해 META_VALUE `loginYn:Y,expMin:<입력값>`만 바꿔 `updateTestComm`(VALUE_DESC 등 유지). loginYn N이면 칸 disabled(0)·저장 불가. 닫으면 시스템 목록 다시 조회
+  - 유효기간 표시(만료 시각) 방식은 사용자 확인 완료. loginYn·expMin 읽기는 `SystemEditDialog.isLoginRequired()`·`getExpMinutes()`로 목록 창과 같이 씀
+  - 검증: 임시 DB — 40 표시, `abc` → 안내·저장 불가, 60 저장 → `loginYn:Y,expMin:60`·VALUE_DESC 유지·수정일 기록, 닫은 뒤 목록 `(60분)` 반영, loginYn N → 0·disabled
+- **config.properties에 `API_MAX_SIZE_MB` 추가 (API 연동 최대 용량, 기본 20MB):** `LauncherConfig.API_MAX_SIZE_MB`·`DEFAULT_API_MAX_SIZE_MB`(20), `getApiMaxSizeMb()`·`getApiMaxSizeBytes()`. 기존 config.properties에는 다음 실행 때 기본값 20으로 자동 추가
+  - 설정 창: "API 연동 최대 용량(MB)" 숫자 칸(1~1024), 1 이상이 아니면 [적용] 불가 — 창 높이 470 → 505
+  - 이후 크롤링 결과 json 보내기의 나눠 보내기 기준으로 사용 (아래 참고)
+  - 검증: 키 없는 기존 파일 → 20 자동 추가, 잘못된 값 → 20, 설정 창 0 → 안내·적용 불가, 50 → 적용 가능
+- **`util/FileUtil.readFileToString(strFilePath)` 추가:** 파일 경로를 받아 내용을 문자열로 읽음 (UTF-8, BOM 제거). 경로가 비면 ValueError, 파일이 없으면 FileNotFoundError
+  - 검증: 한글 2줄 파일 읽기, 없는 파일·빈 경로·None 예외
+- **config.properties 기본값:** 시스템 도메인 기본값 `http://www.ktopia.co.kr` → `http://localhost:8082/` (`DEFAULT_RESERVATION_SYSTEM`). 파일이 없으면 런처를 켤 때(`LauncherConfig.load()`) 기본값으로 생성하는 로직은 기존 그대로 — 설치 경로 = 런처 폴더, node·playwright·screenShot = 설치 경로 하위, API 토큰 빈 값
+  - 프로젝트 루트·`dist\`의 config.properties에 `API_MAX_SIZE_MB=20` 직접 추가
+  - 검증: 빈 임시 폴더에서 load → 위 기본값 12개 키로 파일 생성
+- **크롤링 결과 json 보내기 (6단계):** 콘솔에 "보내기"만 찍던 것을 실제 전송으로 바꿈 — `runner/CrawlingResultSender.sendJsonResult()` → `SystemApiClient.sendCrawlingRslt()`
+  - 결과 폴더 = crawler.properties `outputDir` + `/` + systemId. 루트의 `site-map.json`·`smoke-prompt.md`·`inputs.json` + `states/`의 json 전부
+  - states 전체 크기 < `API_MAX_SIZE_MB`: 1번에 전부. 이상이면 전송 횟수 = 크기 ÷ 최대(몫) + 1, 한 번에 보낼 View 수 = View 수 ÷ 횟수 **몫(버림, 사용자 지정 — 최소 1)**, 1번째에만 루트 파일 포함. 나머지 파일은 따로 한 번 더 보냄 (**확정** — 마지막에 합치면 최대 용량을 넘을 수 있음)
+  - 요청: `keyValueListDTO.keyValueDTO`에 `{key: 파일명, value: 파일 내용 전체}` + 맨 앞에 항상 `{key: "systemId"}`, `{key: "TYPE"}`(작업 타입) (**확정** — 사용자 요청으로 TYPE 추가)
+  - API 경로 `SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"` (처음엔 임시 `/api/ext/sendCrawlingRslt` → 사용자가 경로 확정), 제한 시간 120초, `postJson(nTimeoutSeconds)` 추가
+  - `CrawlingRunner`: 엔진 만들 때 outputDir 절대 경로를 `m_strOutputDir`에 보관, `MESSAGE_SEND` 삭제
+  - 검증: 실제 크롤링 결과(states 10개, 182KB)를 임시 HTTP 서버로 — 20MB → 1번(키 14개), 최대 60KB → 처음엔 올림으로 4번(3/3/3/1) → 사용자 요청으로 몫(버림)으로 바꿔 5번(루트 3 + View 2 / 2 / 2 / 2 / 2), 파일 내용 원본과 같음, User-Agent `Launcher`
+- **버그 수정: 시스템 수정 창의 시스템명·URL 칸이 비어 보임** — disabled 칸에 연결한 StringVar를 지역 변수로 만들어 함수가 끝나면 사라졌음 → 멤버변수 `m_oNameVar`·`m_oUrlVar`로 보관. 클릭한 시스템의 DIS_NM(없으면 systemId)·ALIAS_NM이 보임
+  - 검증: 창을 띄운 뒤 칸에 실제로 보이는 값 확인 — `가 시스템`(disabled), URL(disabled), `40`(enabled)
+- **API 요청 전체를 콘솔·로그에 출력:** `postJson()`이 보내기 전에 `api request : <주소> <바이트 수> (token True/False) <본문 전체>`를 찍음 — 결과 json 보내기도 본문 전체 (전에는 바이트 수만). `bLogBody` 인자 삭제. 토큰 값은 찍지 않음
+  - → 콘솔에 너무 길어서 사용자 요청으로 바꿈: **콘솔에는 요약 한 줄(`api request : 주소 바이트 수 (token)`)만, 본문 전체는 파일(log/ktopia.log)에만** (`api request body : ...`)
+  - `LogUtil.getFileOnlyLogger(strName)` 추가: `fileOnly.*` 로거는 루트로 전달하지 않고 같은 파일 핸들러만 씀 → 콘솔에 안 나옴. `SystemApiClient.FILE_LOGGER` 사용
+  - `.vscode/settings.json`: `terminal.integrated.scrollback` 100000 (VS Code 터미널 기본 1000줄이라 앞부분이 잘렸음)
+  - 검증: 임시 로그 폴더 — 콘솔엔 요약 한 줄, 파일엔 요약 + 본문 전체
+
 ## 다음 할 일
+- [ ] 크롤링 결과 파일(multifile) 보내기 `uploadMultiFiles` — 로직은 사용자가 json 보내기 테스트 후 줄 예정
 - [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
-- [ ] 크롤링 6단계 결과 보내기: 서버 API `sendCrawlingRslt(strDomain, strRequest)`(결과 json) → `uploadMultiFiles(...)`(결과 파일) — 지금은 콘솔에 "보내기"만
+- [ ] 크롤링 결과 json 보내기: 실제 서버(`/api/ext/updateCrawlingData`)로 보냈을 때 **HTTP 500** (2026-12-01 17:12, 서버 내부 오류 — 서버 쪽 확인 필요)
 - [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/ext/retvUiTestInfo`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기
 - [ ] 크롤링에서 받은 시스템 이름(CHORD_NM)·URL(CHORD_SBST)을 DB에도 저장할지 (지금은 실행 중 객체에만)
 - [ ] 서버 API 연동: 예약 조회, **API 토큰 인증**(설정 [인증] — 지금은 임시) (주소·요청·응답 형식 필요)

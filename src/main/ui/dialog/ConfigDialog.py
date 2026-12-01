@@ -15,11 +15,13 @@ class ConfigDialog(ChildDialog):
 
 	TITLE = "설정"
 	WIDTH = 600
-	HEIGHT = 470
+	HEIGHT = 505
 	SECRET_MASK = "*"
 	ENTRY_WIDTH = 46
 	CHECK_TIME_MIN = 1
 	CHECK_TIME_MAX = 1440
+	API_MAX_SIZE_MIN = 1
+	API_MAX_SIZE_MAX = 1024
 
 	BUTTON_APPLY = "적용"
 	BUTTON_CLOSE = "닫기"
@@ -33,6 +35,7 @@ class ConfigDialog(ChildDialog):
 	MESSAGE_AUTH_EMPTY = "API 토큰을 입력하세요."
 	MESSAGE_AUTH_NEEDED = "API 토큰을 바꾸면 인증 후에 적용할 수 있습니다."
 	MESSAGE_INVALID_CHECK_TIME = "예약 체크 타임은 1 이상의 숫자로 입력하세요."
+	MESSAGE_INVALID_API_MAX_SIZE = "API 연동 최대 용량은 1 이상의 숫자(MB)로 입력하세요."
 
 	LABELS = (
 		(LauncherConfig.RESERVATION_SYSTEM, "시스템 도메인"),
@@ -45,6 +48,7 @@ class ConfigDialog(ChildDialog):
 		(LauncherConfig.MINIMIZE_IND, "최소화(HEADLESS)"),
 		(LauncherConfig.SAVE_PATH, "캡처 저장 경로"),
 		(LauncherConfig.RESERVATION_CHECK_TIME, "예약 체크 타임(분)"),
+		(LauncherConfig.API_MAX_SIZE_MB, "API 연동 최대 용량(MB)"),
 	)
 
 	def __init__(self, oParent, oLauncher, fnOnClose):
@@ -85,6 +89,11 @@ class ConfigDialog(ChildDialog):
 		elif strKey == LauncherConfig.RESERVATION_CHECK_TIME:
 			oVar = tk.StringVar(self, strValue)
 			oWidget = tb.Spinbox(oFrame, from_=ConfigDialog.CHECK_TIME_MIN, to=ConfigDialog.CHECK_TIME_MAX,
+								  textvariable=oVar, width=8)
+			oWidget.grid(row=nRow, column=1, sticky=tk.W)
+		elif strKey == LauncherConfig.API_MAX_SIZE_MB:
+			oVar = tk.StringVar(self, strValue)
+			oWidget = tb.Spinbox(oFrame, from_=ConfigDialog.API_MAX_SIZE_MIN, to=ConfigDialog.API_MAX_SIZE_MAX,
 								  textvariable=oVar, width=8)
 			oWidget.grid(row=nRow, column=1, sticky=tk.W)
 		else:
@@ -142,6 +151,7 @@ class ConfigDialog(ChildDialog):
 		strToken = mapCurrent[LauncherConfig.API_TOKEN]
 		bAuthOk = StringUtil.isEmpty(strToken) or strToken == self.m_strAuthedToken
 		bCheckTimeOk = StringUtil.isPositiveInteger(mapCurrent[LauncherConfig.RESERVATION_CHECK_TIME])
+		bApiMaxSizeOk = StringUtil.isPositiveInteger(mapCurrent[LauncherConfig.API_MAX_SIZE_MB])
 		if StringUtil.isEmpty(strToken):
 			self.m_oAuthStateVar.set("")
 		elif bAuthOk:
@@ -150,9 +160,11 @@ class ConfigDialog(ChildDialog):
 			self.m_oAuthStateVar.set(ConfigDialog.AUTH_STATE_REQUIRED)
 		if not bCheckTimeOk:
 			self.m_oMessageVar.set(ConfigDialog.MESSAGE_INVALID_CHECK_TIME)
+		elif not bApiMaxSizeOk:
+			self.m_oMessageVar.set(ConfigDialog.MESSAGE_INVALID_API_MAX_SIZE)
 		elif bChanged and not bAuthOk:
 			self.m_oMessageVar.set(ConfigDialog.MESSAGE_AUTH_NEEDED)
-		if bChanged and bAuthOk and bCheckTimeOk:
+		if bChanged and bAuthOk and bCheckTimeOk and bApiMaxSizeOk:
 			self.m_oApplyButton.configure(state=tk.NORMAL)
 		else:
 			self.m_oApplyButton.configure(state=tk.DISABLED)

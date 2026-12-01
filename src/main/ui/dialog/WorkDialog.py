@@ -19,6 +19,7 @@ from ui.dialog.ReservationListDialog import ReservationListDialog
 from ui.UiTheme import UiTheme
 from util.StringUtil import StringUtil
 from ui.dialog.TaskListDialog import TaskListDialog
+from ui.dialog.SystemListDialog import SystemListDialog
 from database.TestTaskDtlDAO import TestTaskDtlDAO
 
 
@@ -154,6 +155,10 @@ class WorkDialog(tb.Window):
 	def openTaskList(self):
 		if self._prepareOpen():
 			self._showDialog(TaskListDialog(self, self.onChildDialogClosed))
+
+	def openSystemList(self):
+		if self._prepareOpen():
+			self._showDialog(SystemListDialog(self, self.onChildDialogClosed))
 
 	def openErrorDialog(self):
 		if self._prepareOpen():

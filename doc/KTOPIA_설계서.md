@@ -303,10 +303,14 @@ sequenceDiagram
 3. 받은 정보를 파싱해 작업 객체와 멤버변수 map에 저장 (업무가 바뀌면 멤버변수 초기화)
 4. 로그인 여부(`loginYn`)에 따라 진행
    - TEST_COMM_LIST는 1줄 = 1시스템. 크롤링 시작 때 systemId로 조회해 **없을 때만 생성**하고, 그 뒤 시스템 정보 저장은 모두 **업데이트**
-   - N: 로그인 없이 TEST_COMM_LIST에 시스템 정보 저장 — META_KEY 시스템ID, UPR_DIV_KEY `PL_UI_SYSTEM_INFO`, DIS_NM 시스템 이름, ALIAS_NM 시스템 URL, META_VALUE `loginYn:N,expMin:0`
-   - Y: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:20`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
+   - N: 로그인 프로세스를 아예 하지 않음. TEST_COMM_LIST에 시스템 정보 저장 — META_KEY 시스템ID, UPR_DIV_KEY `PL_UI_SYSTEM_INFO`, DIS_NM 시스템 이름, ALIAS_NM 시스템 URL, META_VALUE `loginYn:N,expMin:0`
+   - Y: 먼저 저장된 세션을 확인 (VALUE_DESC `sessionSaveDt:<세션 저장 일시>`, META_VALUE `loginYn:Y,expMin:<세션 만료 분>`)
+     - 세션 저장 일시가 비었거나(null·빈 값) 형식이 잘못됐으면 → 바로 로그인
+     - 세션 저장 일시 + expMin(분) > 현재 시각 → 세션이 아직 유효 → **로그인 생략**, 저장된 세션으로 크롤링
+     - 세션 저장 일시 + expMin(분) ≤ 현재 시각 → 세션 만료 → 로그인해서 크롤러로 세션을 다시 저장
+   - 로그인: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:<저장된 expMin, 없으면 20>`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
 5. 크롤링 — `CrawlerEngine.crawl()`
-6. 결과 보내기 — **지금은 콘솔에 "보내기"만** (예정: 결과 json `sendCrawlingRslt(strDomain, strRequest)` → 결과 파일 `uploadMultiFiles(...)`)
+6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 결과 파일 `uploadMultiFiles(...)`(예정)
 7. 성공: TEST_RESULT **Y**, TEST_STATUS **CMP**
 8. `startTask()` — 업무가 끝나면 결과와 상관없이 다음 업무로
 
@@ -413,7 +417,7 @@ flowchart LR
 ### 5.6 설정 — ConfigDialog
 ```
 ┌─ 설정 ─────────────────────────────────────────────────── ✕ ┐
-│ 시스템 도메인       [http://www.ktopia.co.kr              ]   │
+│ 시스템 도메인       [http://localhost:8082/               ]   │
 │ 설치 경로           [D:\PLauncher\dist                     ]   │ ← 읽기 전용
 │ 웹에서 런처 실행    [✔] 사용                                  │
 │ 예약 기능           [ ] 사용                                  │
@@ -437,7 +441,7 @@ flowchart LR
 
 | 설정키 | 설명 | 기본값 | 비고 |
 |---|---|---|---|
-| RESERVATION_SYSTEM | 런처의 시스템 웹 도메인. 버전 확인·업데이트, 라이브러리 설치, 예약 확인용 API 서버 | `http://www.ktopia.co.kr` | |
+| RESERVATION_SYSTEM | 런처의 시스템 웹 도메인. 버전 확인·업데이트, 라이브러리 설치, 예약 확인용 API 서버 | `http://localhost:8082/` | |
 | INSTALL_PATH | 프로그램이 설치된 폴더의 절대경로 | 현재 폴더 | 자동 |
 | LINK_REGST_IND | 웹에서 런처를 열 수 있게 할지 여부 | `Y` | |
 | RESERVATION_USE | 예약 기능 사용 여부 | `N` | |
@@ -447,6 +451,7 @@ flowchart LR
 | MINIMIZE_IND | 최소화 여부 (Y면 UI TEST를 HEADLESS로) | `N` | |
 | SAVE_PATH | 캡처 폴더 절대경로 | 현재 폴더 + `\screenShot` | 자동 |
 | RESERVATION_CHECK_TIME | 예약 체크 주기(분) | `5` | 1~1440 |
+| API_MAX_SIZE_MB | API 연동 최대 용량(MB) | `20` | 1~1024 |
 
 ---
 
@@ -584,12 +589,12 @@ classDiagram
 | `engine` | 런처 기반 — 웹 실행 주소, 설정, 실행 환경, 시스템 서버 연동 | LaunchUrlParser, ProtocolRegistry, SingleInstanceServer, LauncherConfig, LauncherEnvironment, SystemApiClient |
 | `task` | 작업 관리 | ManageTestTaskList, ReservationScheduler, TaskRunner |
 | `task/code` | 코드값 | TaskStatus, TaskType, DtlType, TaskResult |
-| `runner` | 실행기 | UiTestRunner, CrawlingRunner |
+| `runner` | 실행기 | UiTestRunner, CrawlingRunner, CrawlingResultSender |
 | `ui` | 트레이·공통 | TrayIcon, IconFactory, UiAction |
-| `ui/dialog` | 창 | WorkDialog, ChildDialog, TaskHistoryDialog, TaskListDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog |
+| `ui/dialog` | 창 | WorkDialog, ChildDialog, TaskHistoryDialog, TaskListDialog, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog |
 | `dto` | 객체 | TestTaskDTO, TestTaskDtlDTO, TestCommDTO |
 | `database` | DB | DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO |
-| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil |
+| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, FileUtil |
 | `secure` | 보안 (예정) | — |
 
 클래스별 상세: [doc/spec/](spec/) (소스와 같은 폴더 구조)
@@ -600,7 +605,7 @@ classDiagram
 | 항목 | 현재 처리 | 필요한 것 |
 |---|---|---|
 | Playwright UI TEST 실행 | 임시 구현 (3초 후 완료) | TS 소스를 받는 API, 실행·결과 기록 방식 |
-| 크롤링 결과 보내기 | 콘솔·로그에 "보내기"만 찍음 | 서버 API `sendCrawlingRslt`, `uploadMultiFiles` |
+| 크롤링 결과 보내기 | json 보내기 구현(`/api/ext/updateCrawlingData`), 파일 보내기 없음 | 서버 경로 확정, `uploadMultiFiles` |
 | 서버 정보 API (`getServerData`) | 런처가 정한 경로·키로 호출 (서버 미구현 → 지금은 ERR) | 서버 API 경로, 요청·응답 형식 확정 |
 | 예약 조회 API · 인증 API | 임시 구현 | 주소, 요청·응답 형식 |
 | 버전 확인·업데이트, 라이브러리 설치 | 없음 | 설치 절차 |

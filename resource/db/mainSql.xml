@@ -145,11 +145,12 @@
        AND META_KEY    = :meta_Key
   ]]></sql>
 
-  <sql id="updateTestCommName" type="U"><![CDATA[
+  <sql id="updateTestCommServerData" type="U"><![CDATA[
     UPDATE TEST_COMM_LIST
        SET SYS_RECD_CHG_DT = :sys_Recd_Chg_Dt,
            DIS_NM          = :dis_Nm,
-           ALIAS_NM        = :alias_Nm
+           ALIAS_NM        = :alias_Nm,
+           META_VALUE      = :meta_Value
      WHERE UPR_DIV_KEY = :upr_Div_Key
        AND META_KEY    = :meta_Key
   ]]></sql>

@@ -124,6 +124,8 @@ class KtopiaLauncher:
 			self.m_oWorkDialog.showWindow()
 		elif strAction == UiAction.TASK_LIST:
 			self.m_oWorkDialog.openTaskList()
+		elif strAction == UiAction.SYSTEM_LIST:
+			self.m_oWorkDialog.openSystemList()
 		elif strAction == UiAction.CONFIG:
 			self.m_oWorkDialog.openConfigDialog()
 		elif strAction == UiAction.EXIT:
