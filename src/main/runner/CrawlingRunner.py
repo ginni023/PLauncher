@@ -36,6 +36,7 @@ class CrawlingRunner:
 	META_KEY_EXP_MIN = "expMin"
 	META_KEY_SESSION_SAVE_DT = "sessionSaveDt"
 	VALUE_DESC_SESSION_PREFIX = "sessionSaveDt:"
+	UPLOAD_USER = ""
 	CANCEL_CHECK_SECONDS = 0.5
 	SUCCESS_STATUSES = (Status.COMPLETED, Status.MAX_STATES)
 	RESPONSE_KEY_VALUE_LIST = "keyValueListDTO"
@@ -170,7 +171,7 @@ class CrawlingRunner:
 		if oLoginResult != LoginResult.SAVED:
 			if not self._isStopped():
 				strReason = oLoginResult.value + " " + self.m_oEngine.get_error_message()
-				self._setFail(CrawlingRunner.ERROR_LOGIN_FAILED + strReason)
+				self._setError(CrawlingRunner.ERROR_LOGIN_FAILED + strReason)
 			return False
 		strValueDesc = CrawlingRunner.VALUE_DESC_SESSION_PREFIX + DateUtil.getNowDateTime()
 		self._saveSystemInfo(self._buildMetaValue(True), strValueDesc)
@@ -183,7 +184,7 @@ class CrawlingRunner:
 		if oResult.status in CrawlingRunner.SUCCESS_STATUSES:
 			return oResult
 		if not self._isStopped():
-			self._setFail(CrawlingRunner.ERROR_CRAWL_FAILED + oResult.status.value + " " + oResult.message)
+			self._setError(CrawlingRunner.ERROR_CRAWL_FAILED + oResult.status.value + " " + oResult.message)
 		return None
 
 	def _sendResult(self, strDomain, oResult):
@@ -195,6 +196,9 @@ class CrawlingRunner:
 		lstResponses = CrawlingResultSender.sendJsonResult(strDomain, strSystemId, strType, self.m_strOutputDir,
 														   nMaxBytes)
 		CrawlingRunner.LOGGER.info("crawling 6 send json result done : %d times", len(lstResponses))
+		lstUploadResponses = CrawlingResultSender.sendScreenshots(strDomain, CrawlingRunner.UPLOAD_USER, strSystemId,
+																  self.m_strOutputDir, nMaxBytes)
+		CrawlingRunner.LOGGER.info("crawling 6 send screenshots done : %d times", len(lstUploadResponses))
 
 	def _loadSystemInfo(self):
 		oComm = TestCommDTO()
@@ -271,10 +275,10 @@ class CrawlingRunner:
 			return
 		CrawlingRunner.LOGGER.info("crawling system info updated : %s (%s)", oComm.getStrMetaKey(), strMetaValue)
 
-	def _setFail(self, strMessage):
-		CrawlingRunner.LOGGER.warning("crawling fail : %s", strMessage)
+	def _setError(self, strMessage):
+		CrawlingRunner.LOGGER.warning("crawling error : %s", strMessage)
 		self.m_oTask.setStrTestResult(TaskResult.FAIL)
-		self.m_oTask.setStrTestStatus(TaskStatus.FAIL)
+		self.m_oTask.setStrTestStatus(TaskStatus.ERR)
 		self.m_oTask.setStrErrMsg(strMessage)
 
 	def _getServerValue(self, strKey):

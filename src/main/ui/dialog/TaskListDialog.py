@@ -15,9 +15,10 @@ class TaskListDialog(TaskHistoryDialog):
 	def _getColumnDefs(self):
 		return (
 			(TaskHistoryDialog.COLUMN_NO, "No", 50),
-			(TaskHistoryDialog.COLUMN_NAME, "테스트명", 200),
+			(TaskHistoryDialog.COLUMN_NAME, "테스트명", 170),
 			(TaskHistoryDialog.COLUMN_TASK_TYPE, "작업타입", 80),
-			(TaskHistoryDialog.COLUMN_STATUS, "상태", 100),
-			(TaskHistoryDialog.COLUMN_RESULT, "결과", 210),
-			(TaskHistoryDialog.COLUMN_RUN_DATE, "수행시간", 140),
+			(TaskHistoryDialog.COLUMN_STATUS, "상태", 90),
+			(TaskHistoryDialog.COLUMN_RESULT, "결과", 95),
+			(TaskHistoryDialog.COLUMN_DETAIL, "수행결과확인", 110),
+			(TaskHistoryDialog.COLUMN_RUN_DATE, "수행시간", 150),
 		)

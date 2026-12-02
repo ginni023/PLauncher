@@ -11,7 +11,7 @@ class TaskType:
 		(STANDARD, "기본수행"),
 		(VALIDATION, "검사"),
 		(RESERVATION, "예약"),
-		(CRAWLING, "크롤링"),
+		(CRAWLING, "추출"),
 	)
 
 	def __init__(self):

@@ -1,7 +1,10 @@
 import json
 import logging
+import mimetypes
+import os
 import urllib.error
 import urllib.request
+import uuid
 
 from util.LogUtil import LogUtil
 from util.StringUtil import StringUtil
@@ -14,8 +17,20 @@ class SystemApiClient:
 	SERVER_DATA_PATH = "/api/ext/retvUiTestInfo"
 	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
+	UPLOAD_SCREENSHOTS_PATH = "/api/ext/uploadCrawlingScreenShots"
 	SEND_TIMEOUT_SECONDS = 120
 	HEADER_CONTENT_TYPE = "Content-Type"
+	HEADER_SYSTEM_ID = "X-SystemId"
+	HEADER_TOKEN = "X-Token"
+	HEADER_X_USER_AGENT = "X-User-Agent"
+	HEADER_FIRST_YN = "X-First-Yn"
+	CONTENT_TYPE_MULTIPART = "multipart/form-data; boundary="
+	CONTENT_TYPE_OCTET_STREAM = "application/octet-stream"
+	MULTIPART_FIELD_FILES = "files"
+	DISPOSITION_FORMAT = "Content-Disposition: form-data; name=\"{0}\"; filename=\"{1}\""
+	BOUNDARY_PREFIX = "----KtopiaLauncher"
+	BOUNDARY_DASHES = "--"
+	LINE_BREAK = "\r\n"
 	HEADER_AUTHORIZATION = "Authorization"
 	HEADER_USER_AGENT = "User-Agent"
 	USER_AGENT_LAUNCHER = "Launcher"
@@ -25,6 +40,7 @@ class SystemApiClient:
 	ENCODING = "utf-8"
 	REQUEST_SYSTEM_ID = "systemId"
 	REQUEST_TYPE = "TYPE"
+	REQUEST_FIRST_YN = "firstYn"
 	REQUEST_KEY_VALUE_LIST = "keyValueListDTO"
 	REQUEST_KEY_VALUE = "keyValueDTO"
 	REQUEST_KEY = "key"
@@ -129,6 +145,57 @@ class SystemApiClient:
 		bHasToken = SystemApiClient.addCommonHeaders(oRequest)
 		SystemApiClient.LOGGER.info("api request : %s %d bytes (token %s)", strUrl, len(byBody), bHasToken)
 		SystemApiClient.FILE_LOGGER.info("api request body : %s %s", strUrl, strBody)
+		return SystemApiClient.sendRequest(oRequest, strUrl, nTimeoutSeconds)
+
+	@staticmethod
+	def uploadMultiFiles(lstFiles, strDomain, strUser, strSystemId, strFirstYn):
+		SystemApiClient.LOGGER.info("uploadMultiFiles domain : [%s] user : [%s] systemId : [%s] firstYn : [%s] files : %d",
+									strDomain, strUser, strSystemId, strFirstYn, len(lstFiles))
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.UPLOAD_SCREENSHOTS_PATH)
+		strBoundary = SystemApiClient.BOUNDARY_PREFIX + uuid.uuid4().hex
+		byBody = SystemApiClient.buildMultipartBody(lstFiles, strBoundary)
+		oRequest = urllib.request.Request(strUrl, data=byBody, method=SystemApiClient.METHOD_POST)
+		oRequest.add_header(SystemApiClient.HEADER_CONTENT_TYPE, SystemApiClient.CONTENT_TYPE_MULTIPART + strBoundary)
+		oRequest.add_header(SystemApiClient.HEADER_SYSTEM_ID, strSystemId)
+		oRequest.add_header(SystemApiClient.HEADER_TOKEN, SystemApiClient.s_strAuthToken)
+		oRequest.add_header(SystemApiClient.HEADER_X_USER_AGENT, SystemApiClient.USER_AGENT_LAUNCHER)
+		oRequest.add_header(SystemApiClient.HEADER_FIRST_YN, strFirstYn)
+		bHasToken = SystemApiClient.addCommonHeaders(oRequest)
+		lstFileNames = []
+		for strPath in lstFiles:
+			lstFileNames.append(os.path.basename(strPath))
+		SystemApiClient.LOGGER.info("api request : %s %d bytes (token %s) files %s", strUrl, len(byBody), bHasToken,
+									lstFileNames)
+		return SystemApiClient.sendRequest(oRequest, strUrl, SystemApiClient.SEND_TIMEOUT_SECONDS)
+
+	@staticmethod
+	def buildMultipartBody(lstFiles, strBoundary):
+		byLineBreak = SystemApiClient.LINE_BREAK.encode(SystemApiClient.ENCODING)
+		byBoundaryLine = (SystemApiClient.BOUNDARY_DASHES + strBoundary).encode(SystemApiClient.ENCODING)
+		lstParts = []
+		for strPath in lstFiles:
+			strFileName = os.path.basename(strPath)
+			strContentType = mimetypes.guess_type(strFileName)[0]
+			if strContentType is None:
+				strContentType = SystemApiClient.CONTENT_TYPE_OCTET_STREAM
+			strDisposition = SystemApiClient.DISPOSITION_FORMAT.format(SystemApiClient.MULTIPART_FIELD_FILES, strFileName)
+			lstParts.append(byBoundaryLine)
+			lstParts.append(byLineBreak)
+			lstParts.append(strDisposition.encode(SystemApiClient.ENCODING))
+			lstParts.append(byLineBreak)
+			lstParts.append((SystemApiClient.HEADER_CONTENT_TYPE + ": " + strContentType).encode(SystemApiClient.ENCODING))
+			lstParts.append(byLineBreak)
+			lstParts.append(byLineBreak)
+			with open(strPath, "rb") as oFile:
+				lstParts.append(oFile.read())
+			lstParts.append(byLineBreak)
+		lstParts.append(byBoundaryLine)
+		lstParts.append(SystemApiClient.BOUNDARY_DASHES.encode(SystemApiClient.ENCODING))
+		lstParts.append(byLineBreak)
+		return b"".join(lstParts)
+
+	@staticmethod
+	def sendRequest(oRequest, strUrl, nTimeoutSeconds):
 		try:
 			with urllib.request.urlopen(oRequest, timeout=nTimeoutSeconds) as oResponse:
 				byResponse = oResponse.read()

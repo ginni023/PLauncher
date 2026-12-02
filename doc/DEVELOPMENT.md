@@ -48,7 +48,7 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 │  │  └─ CrawlingRunner.py         #   크롤링 — whl crawling 패키지의 CrawlerEngine 사용 (결과 json 보내기 구현, 파일 보내기 예정)
 │  ├─ ui/                          # 화면
 │  │  ├─ dialog/                   #   창: WorkDialog(메인), ChildDialog(모달 공통), TaskHistoryDialog(목록 공통),
-│  │  │                            #       TaskListDialog, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog
+│  │  │                            #       TaskListDialog, TaskDetailDialog, TaskCellButton, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog
 │  │  ├─ TrayIcon.py               #   트레이
 │  │  ├─ IconFactory.py            #   창·트레이 아이콘
 │  │  ├─ UiAction.py               #   UI 요청 종류
@@ -235,7 +235,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | `mode=CRAWLING` | **확정:** TASK_TYPE=CRAWLING, 크롤링 실행기 사용 |
 | `systemId` | CHORD_ID (CRAWLING 필수). 그 밖의 파라미터는 컬럼에 저장하지 않음 (TASK_ADR에서 `parseParams`로 꺼내 씀) |
 | 서버 정보 API | `POST {domain}/api/ext/retvUiTestInfo` (2026-11-30 변경, 이전 `/api/launcher/getServerData`), 요청 keyValueListDTO 형식(`systemId`, `TYPE`) **확정**, 응답 키 `systemNm`·`systemUrl`(필수)·`loginYn` — 서버 미구현이라 런처가 먼저 정함 |
-| 크롤링 실패 상태 | 서버 API 통신 실패 → N·ERR (확정), 로그인·크롤링 실패 → N·FAIL |
+| 크롤링 실패 상태 | 서버 API 통신 실패·로그인 실패·크롤링 실패 모두 → N·ERR (**확정** 2026-12-02 — 로직에서 FAIL 상태는 쓰지 않음, 성공/실패는 결과에만) |
 | 로그인 안내 창 | 항상 위, X(닫기)도 [확인]과 같음, 로그인이 끝나면 자동으로 닫힘 |
 | API 토큰 전송 | `Authorization: Bearer <토큰>` |
 | 설정 [인증] | API 토큰으로 인증. 서버 인증 API가 없어 **임시로 토큰이 비어 있지 않으면 성공** (서버 생기면 연결) |
@@ -513,8 +513,29 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - `.vscode/settings.json`: `terminal.integrated.scrollback` 100000 (VS Code 터미널 기본 1000줄이라 앞부분이 잘렸음)
   - 검증: 임시 로그 폴더 — 콘솔엔 요약 한 줄, 파일엔 요약 + 본문 전체
 
+### 2026-12-02
+- **크롤링 스크린샷 업로드 (6단계, json 보내기 다음):** `SystemApiClient.uploadMultiFiles(lstFiles, strDomain, strUser, strSystemId)` — `POST {domain}/api/ext/uploadCrawlingScreenShots`, `multipart/form-data`(필드 `files`, filename은 파일 이름만, Content-Type은 확장자로)
+  - 헤더: `X-SystemId` = systemId, `X-Token` = API_TOKEN, `X-User-Agent` = `Launcher` + 공통 헤더(`Authorization: Bearer`, `User-Agent`) — multipart 본문은 파일만 담으므로 값은 `X-` 헤더로
+  - `user`: 런처에 사용자 정보가 없어 인자로만 받고 보내지 않음 (사용자 결정, 지금 `""` — `CrawlingRunner.UPLOAD_USER`)
+  - **확정:** 공통 값은 요청 헤더(`X-`)에만, 파일별 정보(`filename`·`Content-Type`)는 각 파일 조각(part) 헤더에 — json처럼 keyValueDTO 조각을 넣는 방식은 쓰지 않음
+- **첫 전송 표시 추가:** 서버가 결과를 받을 때 과거 자료를 지우는데, 여러 번 나눠 보낼 수 있어 **첫 요청에서만 지우도록** 표시 — json은 keyValueDTO `{key: "firstYn", value: Y/N}`, 스크린샷은 헤더 `X-First-Yn: Y/N`. json·스크린샷 API마다 각각 1번째만 `Y`, 이후 `N` (`CrawlingResultSender.getFirstYn()`, `uploadMultiFiles(..., strFirstYn)`)
+  - 검증: 임시 HTTP 서버 — 20MB면 json Y 1번·업로드 Y 1번, 나눠 보내면 json Y/N/N/N/N·업로드 Y/N/N/N
+  - 보낼 파일: 결과 폴더 `/screenshots`의 png 전부. 나눠 보내기 규칙은 json과 같음 (크기 합 < 최대 → 1번, 이상 → 몫+1번, 한 번에 개수 = png 수 ÷ 횟수 몫, 나머지는 따로 한 번 더). 명세의 "states 폴더의 전체 파일 갯수"는 screenshots의 png 개수로 해석
+  - `CrawlingResultSender`: 나누기 로직을 `splitBySize()`로 공통화, `sendScreenshots()`·`buildScreenshotBatches()`·`getFilesByExtension()` 추가 (`getStateFiles` 대체). `SystemApiClient`: `buildMultipartBody()`, 요청·응답 공통 `sendRequest()` 추가
+  - urllib는 헤더 이름을 `X-systemid`처럼 바꿔 보내지만 HTTP 헤더 이름은 대소문자를 구분하지 않으므로 서버에서는 `X-SystemId`로 읽힘
+  - 검증: 실제 스크린샷 10개(2.5MB)를 임시 HTTP 서버로 — 20MB → 1번 10개, 최대 1MB → 4번(3/3/3/1), 서버가 받은 파일 바이트가 원본과 같음, `X-SystemId`·`X-Token`·`X-User-Agent`·Bearer 확인, json 보내기도 그대로 동작
+- **작업목록 변경:**
+  - 결과 칸: TEST_RESULT `Y` → **성공**, `N` → **실패** (`TaskResult.getLabel()` 추가, 예약목록 결과 칸도 같이 적용). **상태가 ERR이면 결과 칸에 성공/실패 대신 [오류확인] 버튼** (사용자 확정 — 성공/실패는 완료했을 때 의미가 있고, 오류 없이 실패하는 경우도 있음)
+  - 결과 옆에 **수행결과확인** 칸([수행상세] 버튼) 추가 → 새 창 **`TaskDetailDialog`(수행상세)**: 작업 요약(작업타입·상태·결과·수행시간)과 동작별 No·동작내용·결과·수행결과(ACT_RST_SBST)
+  - [오류확인] 버튼: **상태가 ERR인 작업만** (`TaskHistoryDialog.hasError()`, 사용자 확정) → 메인 [오류] 버튼과 같은 `ErrorDialog`를 그 작업으로 연다. 따로 두었던 오류확인 칸은 없앰
+  - 버튼은 **진짜 버튼**으로 (사용자 요청 — 누가 봐도 버튼처럼): Treeview 칸에는 글자만 들어가므로 새 클래스 `TaskCellButton`이 ttkbootstrap 버튼을 칸 위에 `place`로 올린다 (오류확인 빨강 채움 `danger`, 수행상세 파랑 테두리 `info-outline`). 목록 갱신·스크롤·크기 변경 때 칸 위치(`bbox`)로 다시 놓고, 화면 밖 행의 버튼은 숨김
+  - **로직에서 FAIL 상태 안 씀 (사용자 확정):** 정상 완료가 아니면 상태는 모두 ERR, 성공/실패는 결과(Y/N)에만 쓰는 말. `CrawlingRunner._setFail()` → `_setError()`(로그인·크롤링 실패 → N·ERR). `TaskStatus.FAIL` 코드 정의와 문서의 상태 표는 그대로 둠
+  - 작업타입 이름 CRAWLING: 크롤링 → **추출** (`TaskType.LABELS`, 화면 표시만 — 코드값·오류 메시지는 그대로)
+  - 컬럼: No, 테스트명, 작업타입, 상태, 결과, 수행결과확인, 수행시간
+  - 검증: 임시 DB(완료 Y·완료 N·오류·대기 작업) — 결과 성공/실패/[오류확인]/빈칸, 수행상세 창 동작 1건 `✖ 실패`, 오류 창에 작업 오류·동작 오류 표시, 34건 목록을 맨 아래로 스크롤해도 버튼이 행을 따라가고 머리글 위로 올라가지 않음 (화면 캡처로 확인)
+
 ## 다음 할 일
-- [ ] 크롤링 결과 파일(multifile) 보내기 `uploadMultiFiles` — 로직은 사용자가 json 보내기 테스트 후 줄 예정
+- [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)
 - [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
 - [ ] 크롤링 결과 json 보내기: 실제 서버(`/api/ext/updateCrawlingData`)로 보냈을 때 **HTTP 500** (2026-12-01 17:12, 서버 내부 오류 — 서버 쪽 확인 필요)

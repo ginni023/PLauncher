@@ -16,6 +16,9 @@
 | `addCommonHeaders(oRequest)` | 공통 헤더 추가: `User-Agent: Launcher` + `addAuthHeader()`. 토큰 헤더를 넣었는지 돌려줌. **모든 서버 API 요청은 이 메서드를 거친다** |
 | `addAuthHeader(oRequest)` | 토큰이 있으면 `Authorization: Bearer <토큰>` 헤더 추가, 추가했는지 돌려줌 |
 | `sendCrawlingRslt(strDomain, lstKeyValues)` | 크롤링 결과(json) 보내기. `POST {domain}/api/ext/updateCrawlingData` (`SEND_CRAWLING_RSLT_PATH`), 본문 `{"keyValueListDTO":{"keyValueDTO":[{key, value}...]}}`, 제한 시간 120초. 응답 문자열 반환 |
+| `uploadMultiFiles(lstFiles, strDomain, strUser, strSystemId, strFirstYn)` | 스크린샷 파일 업로드. `POST {domain}/api/ext/uploadCrawlingScreenShots` (`UPLOAD_SCREENSHOTS_PATH`), `multipart/form-data`(필드 `files`, filename은 파일 이름만), 헤더 `X-SystemId` = systemId, `X-Token` = API 토큰, `X-User-Agent` = `Launcher`, `X-First-Yn` = 첫 전송 여부(Y/N) + 공통 헤더. multipart 본문은 파일만 담으므로 systemId 같은 값은 `X-` 헤더로 보낸다 (json API는 본문 keyValueDTO에 담음). `strUser`는 아직 보내지 않음. 제한 시간 120초. 로그에는 파일 이름·바이트 수만. 응답 문자열 반환 |
+| `buildMultipartBody(lstFiles, strBoundary)` | multipart 본문 바이트 만들기 (Content-Type은 확장자로, 모르면 `application/octet-stream`) |
+| `sendRequest(oRequest, strUrl, nTimeoutSeconds)` | 요청 보내기·응답 읽기 공통 (HTTP 오류는 ERROR 로그 후 다시 던짐) |
 | `postJson(strUrl, mapRequest, nTimeoutSeconds=10)` | JSON POST (UTF-8, 기본 제한 시간 10초). 요청 로그: 콘솔·파일에 `api request : 주소 바이트 수 (token True/False)` 한 줄, **본문 전체는 파일(log/ktopia.log)에만** (`FILE_LOGGER` = `LogUtil.getFileOnlyLogger`, `api request body : ...`). 응답·HTTP 오류는 콘솔·파일 모두. `addCommonHeaders()`로 공통 헤더 추가. HTTP 오류는 주소·상태코드·응답 본문을 ERROR로 남기고 다시 던짐. |
 | `fetchLatestVersion(strDomain, strCurrentVersion)` | 최신 런처 버전 (init 1단계). **임시:** 받은 현재 버전을 그대로 돌려줌 |
 | `fetchReservations(strDomain)` | 예약 작업 목록. **임시:** 빈 리스트 |
@@ -33,6 +36,6 @@
 - `authenticate`를 실제로 구현할 때는 설정 창에서 아직 적용 전인 토큰(`strToken` 인자)으로 보내야 한다 (저장된 토큰이 아님)
 
 - 서버 API는 아직 서버에 없다. 경로 `/api/ext/retvUiTestInfo`와 요청·응답 키는 런처에서 먼저 정한 것 — 서버가 만들어지면 맞춘다
-- 결과 json `sendCrawlingRslt`는 구현됨 ([CrawlingResultSender](../runner/CrawlingResultSender.md)). 예정: `uploadMultiFiles(arrFiles, strDomain, strUser, strSystemId)`(결과 파일) — [CrawlingRunner](../runner/CrawlingRunner.md) 6단계
+- 결과 json `sendCrawlingRslt`, 스크린샷 `uploadMultiFiles` 모두 구현됨 ([CrawlingResultSender](../runner/CrawlingResultSender.md), [CrawlingRunner](../runner/CrawlingRunner.md) 6단계)
 
 소스: [src/main/engine/SystemApiClient.py](../../../src/main/engine/SystemApiClient.py)

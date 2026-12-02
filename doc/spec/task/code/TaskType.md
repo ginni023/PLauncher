@@ -2,7 +2,7 @@
 
 **작업 타입 코드**
 
-STANDARD 기본수행 / VALIDATION 검사 / RESERVATION 예약 / CRAWLING 크롤링 (실행 주소 `mode=CRAWLING`)
+STANDARD 기본수행 / VALIDATION 검사 / RESERVATION 예약 / CRAWLING 추출 (실행 주소 `mode=CRAWLING`)
 
 ## 메서드
 

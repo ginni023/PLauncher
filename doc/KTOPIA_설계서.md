@@ -310,14 +310,14 @@ sequenceDiagram
      - 세션 저장 일시 + expMin(분) ≤ 현재 시각 → 세션 만료 → 로그인해서 크롤러로 세션을 다시 저장
    - 로그인: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:<저장된 expMin, 없으면 20>`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
 5. 크롤링 — `CrawlerEngine.crawl()`
-6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 결과 파일 `uploadMultiFiles(...)`(예정)
+6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서)
 7. 성공: TEST_RESULT **Y**, TEST_STATUS **CMP**
 8. `startTask()` — 업무가 끝나면 결과와 상관없이 다음 업무로
 
 | 실패 | TEST_RESULT | TEST_STATUS |
 |---|---|---|
 | 서버 API 통신 실패 (모든 서버 API) | N | ERR |
-| 로그인 · 크롤링 실패 | N | FAIL |
+| 로그인 · 크롤링 실패 | N | ERR |
 
 상세: [spec/runner/CrawlingRunner.md](spec/runner/CrawlingRunner.md)
 
@@ -392,21 +392,23 @@ flowchart LR
 |---|---|---|
 | 대상 | TASK_TYPE ≠ RESERVATION | TASK_TYPE = RESERVATION |
 | 정렬 | 최근 등록순 (맨 위가 최신) | 최근 등록순 |
-| 컬럼 | No(1~N), 테스트명, 작업타입, 상태, 결과, 수행시간(RUN_DATE) | No(1~N), 테스트명, 상태, 결과, 예약일시, 수행시간(RUN_DATE) |
+| 컬럼 | No(1~N), 테스트명, 작업타입, 상태, 결과, 수행결과확인, 수행시간(RUN_DATE) | No(1~N), 테스트명, 상태, 결과, 예약일시, 수행시간(RUN_DATE) |
 | 갱신 | 창이 열려 있는 중에도 작업 상태가 바뀌면 다시 그린다 | 같음 |
+| 결과 칸 | Y 성공 / N 실패. **상태가 ERR이면 [오류확인] 버튼** → 5.5 오류 창 (성공/실패는 완료했을 때의 결과) | 같음 |
+| 수행결과확인 | [수행상세] 버튼 → 수행상세 창 (작업 요약 + 동작별 No·동작내용·결과·수행결과) | — |
 
 ```
 ┌─ 작업목록 ───────────────────────────────────────────────── ✕ ┐
-│ No  테스트명    작업타입  상태        결과   수행시간            │
-│  1  ks7dfe…     검사      완료(CMP)   …      2026-11-06 17:18:08 │
-│  2  300157224   기본수행  완료(CMP)   …      2026-11-06 17:18:05 │
+│ No  테스트명   작업타입  상태    결과        수행결과확인  수행시간            │
+│  1  ks7dfe…    추출      ● 오류  [오류확인]  [수행상세]    2026-11-06 17:18:08 │
+│  2  300157224  기본수행  ● 완료  성공        [수행상세]    2026-11-06 17:18:05 │
 │                                                               │
 │ 전체 2건                                              [닫기]   │
 └───────────────────────────────────────────────────────────────┘
 ```
 
 ### 5.5 오류
-메인 UI에 표시 중인 작업에서 발생한 오류 메시지를 보여준다.
+메인 UI에 표시 중인 작업(메인 [오류] 버튼) 또는 작업목록 결과 칸의 [오류확인] 버튼을 누른 작업에서 발생한 오류 메시지를 보여준다.
 ```
 작업 : 2026110617130764651300
 
@@ -578,6 +580,9 @@ classDiagram
     WorkDialog ..> ReservationListDialog
     WorkDialog ..> ErrorDialog
     TaskListDialog --|> TaskHistoryDialog
+    TaskHistoryDialog ..> TaskDetailDialog
+    TaskHistoryDialog ..> ErrorDialog
+    TaskHistoryDialog --> TaskCellButton
     ReservationListDialog --|> TaskHistoryDialog
 ```
 
@@ -605,7 +610,7 @@ classDiagram
 | 항목 | 현재 처리 | 필요한 것 |
 |---|---|---|
 | Playwright UI TEST 실행 | 임시 구현 (3초 후 완료) | TS 소스를 받는 API, 실행·결과 기록 방식 |
-| 크롤링 결과 보내기 | json 보내기 구현(`/api/ext/updateCrawlingData`), 파일 보내기 없음 | 서버 경로 확정, `uploadMultiFiles` |
+| 크롤링 결과 보내기 | json(`/api/ext/updateCrawlingData`)·스크린샷(`/api/ext/uploadCrawlingScreenShots`) 보내기 구현 | 실제 서버 테스트, `user` 값 출처 |
 | 서버 정보 API (`getServerData`) | 런처가 정한 경로·키로 호출 (서버 미구현 → 지금은 ERR) | 서버 API 경로, 요청·응답 형식 확정 |
 | 예약 조회 API · 인증 API | 임시 구현 | 주소, 요청·응답 형식 |
 | 버전 확인·업데이트, 라이브러리 설치 | 없음 | 설치 절차 |

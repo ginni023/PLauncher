@@ -18,7 +18,7 @@
 | 4-1 | `loginYn` ≠ Y: 로그인 프로세스를 아예 하지 않음. TEST_COMM_LIST에 시스템 정보 저장 (META_VALUE `loginYn:N,expMin:0`, VALUE_DESC 없음) |
 | 4-2 | `loginYn` = Y: 먼저 `_isSessionValid()` — `m_oSystemInfo`의 VALUE_DESC `sessionSaveDt`가 비었거나 형식이 잘못됐으면 로그인, `sessionSaveDt + expMin(분) > 현재 시각`이면 세션 유효 → **로그인 생략**(저장된 세션 json으로 크롤링), 아니면(만료) 로그인. 로그인: `CrawlerEngine.login()` 실행 + 런처에 [로그인 안내](../ui/dialog/LoginGuideDialog.md) 창. [확인]을 누르면 로그인 완료 신호. 세션(json) 저장(`LoginResult.SAVED`)되면 시스템 정보 저장 (META_VALUE `loginYn:Y,expMin:<저장된 값, 없으면 20>`, VALUE_DESC `sessionSaveDt:YYYY-MM-DD HH:MM:SS`) |
 | 5 | `CrawlerEngine.crawl(systemUrl, 로그인 여부, system_name=systemId)` |
-| 6 | 결과 보내기 — json: [CrawlingResultSender](CrawlingResultSender.md)`.sendJsonResult(domain, systemId, TASK_TYPE, outputDir, API 최대 용량)` (용량을 넘으면 나눠서 여러 번). 결과 파일(multifile) 보내기 `uploadMultiFiles`는 예정 |
+| 6 | 결과 보내기 — json: [CrawlingResultSender](CrawlingResultSender.md)`.sendJsonResult(domain, systemId, TASK_TYPE, outputDir, API 최대 용량)` (용량을 넘으면 나눠서 여러 번) → 스크린샷: `.sendScreenshots(domain, user="", systemId, outputDir, API 최대 용량)` (`uploadMultiFiles`, 같은 규칙으로 나눠서) |
 | 7 | TEST_RESULT = **Y**, TEST_STATUS = **CMP** |
 | 8 | `startTask()` — 성공·실패와 상관없이 `ManageTestTaskList._finishTask`가 다음 업무로 넘어간다 |
 
@@ -34,8 +34,8 @@
 |---|---|---|---|
 | 끝까지 성공 | Y | CMP | — |
 | **서버 API 통신 실패** (연결 안 됨, HTTP 오류, JSON 아님 — 서버 정보 받기·결과 보내기 모두) · 응답에 `systemUrl` 없음 · 그 밖의 예외 | N | **ERR** | 예외 메시지 (`ManageTestTaskList._runTask` 경계에서 처리) |
-| 로그인 실패 (SAVED가 아님) | N | FAIL | `로그인 실패 : <LoginResult> <엔진 오류>` |
-| 크롤링 실패 (COMPLETED · MAX_STATES가 아님) | N | FAIL | `크롤링 실패 : <Status> <메시지>` |
+| 로그인 실패 (SAVED가 아님) | N | ERR | `로그인 실패 : <LoginResult> <엔진 오류>` |
+| 크롤링 실패 (COMPLETED · MAX_STATES가 아님) | N | ERR | `크롤링 실패 : <Status> <메시지>` |
 | 중지 (작업 중지 · 런처 종료) | — | STOP | — |
 
 ## 메서드
