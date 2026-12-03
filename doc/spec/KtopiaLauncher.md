@@ -26,7 +26,7 @@
 | `onConfigApplied()` | 설정 적용 후 API 토큰 다시 적용, 상태표시 갱신 |
 | `exitApplication()` | 작업 중지(STOP 저장), 스케줄러·트레이·서버 정지, 창 닫기 |
 | `_handleLaunchUrl(strUrl)` | 메인 창을 띄우고 주소를 해석해 작업 등록. 잘못된 주소는 상태표시에 안내 (경계) |
-| `_handleTaskEvent(...)` | 상태표시 갱신, STARTED면 메인 화면에 작업 표시, LOGIN_REQUEST면 로그인 안내 창 열기, LOGIN_DONE이면 닫기, 열린 자식 Dialog 갱신 |
+| `_handleTaskEvent(...)` | 상태표시 갱신, STARTED면 메인 화면에 작업 표시, LOGIN_REQUEST면 로그인 안내 창 열기, LOGIN_DONE이면 닫기, FINISHED·DTL_CHANGED면 표시 중인 작업일 때 다시 읽기, 열린 자식 Dialog 갱신 |
 
 ## 참고
 

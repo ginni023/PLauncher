@@ -77,6 +77,7 @@ class TaskHistoryDialog(ChildDialog):
 				self.m_oTree.selection_add(strItemId)
 		self.m_oCountVar.set(TaskHistoryDialog.LABEL_COUNT + str(len(lstTasks)) + TaskHistoryDialog.LABEL_COUNT_SUFFIX)
 		self.after_idle(self._placeCellButtons)
+		self._refreshDetailDialog()
 
 	def _loadTasks(self):
 		raise NotImplementedError("_loadTasks must be implemented")
@@ -180,6 +181,14 @@ class TaskHistoryDialog(ChildDialog):
 
 	def _onTreeConfigure(self, oEvent):
 		self._placeCellButtons()
+
+	def _refreshDetailDialog(self):
+		oChild = self.m_oChildDialog
+		if not isinstance(oChild, TaskDetailDialog):
+			return
+		strTaskId = oChild.getTaskId()
+		if strTaskId in self.m_mapTasks:
+			oChild.setTask(self.m_mapTasks[strTaskId])
 
 	def _openDetail(self, oTask):
 		TaskHistoryDialog.LOGGER.info("task detail click : %s", oTask.getStrTaskId())

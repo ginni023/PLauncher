@@ -46,6 +46,9 @@ ttkbootstrap의 **flatly**(밝은 테마)를 쓴다. 모든 창의 글꼴, 표 �
 | `getColor(strColorName)` | 테마 색 값 (`success`, `bg`, `fg`, `border`, `inputbg` …) |
 | `getStatusColorName(strStatus)` | 작업 상태 → 색 이름 |
 | `getResultColorName(strResult)` / `getResultText(strResult)` | 동작 결과 → 색 이름 / `✔`·`✖`를 붙인 표시 문자열 |
+| `configureDtlTags(oTree)` | 메인 화면 동작 표 태그: `dtlWorking`(파랑 `#0D6EFD` + 굵게), `dtlNormal`(검정 + 보통) |
+| `getDtlResultText(oDtl)` | 동작 표 결과 칸 글자 — 크롤링 동작(ACT_TYPE `crawling`)은 `TaskStatus.getName(ACT_STATE)`, 그 밖은 결과 `✔ 성공`/`✖ 실패` (메인 화면·수행상세 공통) |
+| `getDtlTagName(strActState)` | ACT_STATE가 WRK면 `dtlWorking`, 아니면 `dtlNormal` |
 | `configureColorTags(oTree)` | 표에 색 이름과 같은 태그(`success` 등) 등록 → 행에 `tags=(색이름,)`으로 색 지정 |
 | `createButton(oParent, strText, strBootstyle, fnCommand)` | 작은 버튼 생성 |
 

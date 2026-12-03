@@ -80,6 +80,7 @@ class LaunchUrlParser:
 			if StringUtil.isEmpty(strSystemId):
 				raise ValueError(LaunchUrlParser.ERROR_NO_SYSTEM_ID)
 			oTask.setStrTaskType(TaskType.CRAWLING)
+			oTask.setStrDtlType(DtlType.PLAYWRIGHT)
 			oTask.setStrChordId(strSystemId)
 			return oTask
 		bUiTest = not StringUtil.isEmpty(strReqProdSeq) and not StringUtil.isEmpty(strExeSeq) \

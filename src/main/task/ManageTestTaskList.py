@@ -21,6 +21,7 @@ class ManageTestTaskList:
 	EVENT_IDLE = "IDLE"
 	EVENT_LOGIN_REQUEST = "LOGIN_REQUEST"
 	EVENT_LOGIN_DONE = "LOGIN_DONE"
+	EVENT_DTL_CHANGED = "DTL_CHANGED"
 
 	MESSAGE_ADDED = "작업 등록 : "
 	MESSAGE_RESERVATION_ADDED = "예약 작업 등록 : "
@@ -174,6 +175,9 @@ class ManageTestTaskList:
 		with self.m_oLock:
 			self.m_oLoginDoneEvent = None
 		self._notify(ManageTestTaskList.EVENT_LOGIN_DONE, oTask, ManageTestTaskList.MESSAGE_STARTED)
+
+	def notifyTaskDtlChanged(self, oTask):
+		self._notify(ManageTestTaskList.EVENT_DTL_CHANGED, oTask, ManageTestTaskList.MESSAGE_STARTED)
 
 	def setServerData(self, mapData):
 		with self.m_oLock:

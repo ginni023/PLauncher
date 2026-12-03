@@ -156,7 +156,7 @@ class KtopiaLauncher:
 			self.m_oWorkDialog.openLoginGuide()
 		elif strEventType == ManageTestTaskList.EVENT_LOGIN_DONE:
 			self.m_oWorkDialog.closeLoginGuide()
-		elif strEventType == ManageTestTaskList.EVENT_FINISHED:
+		elif strEventType == ManageTestTaskList.EVENT_FINISHED or strEventType == ManageTestTaskList.EVENT_DTL_CHANGED:
 			if self.m_oWorkDialog.getDisplayedTask() is oTask:
 				self.m_oWorkDialog.refreshDisplayedTask()
 		self.m_oWorkDialog.refreshActiveDialog()

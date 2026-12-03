@@ -234,7 +234,7 @@ class WorkDialog(tb.Window):
 		for arrDef in WorkDialog.COLUMN_DEFS:
 			self.m_oTree.heading(arrDef[0], text=arrDef[1])
 			self.m_oTree.column(arrDef[0], width=arrDef[2], anchor=arrDef[3], stretch=(arrDef[0] == WorkDialog.COLUMN_NAME))
-		UiTheme.configureColorTags(self.m_oTree)
+		UiTheme.configureDtlTags(self.m_oTree)
 		oScrollbar = ttk.Scrollbar(oFrame, orient=tk.VERTICAL, command=self.m_oTree.yview)
 		self.m_oTree.configure(yscrollcommand=oScrollbar.set)
 		self.m_oTree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -286,11 +286,7 @@ class WorkDialog(tb.Window):
 			self.m_oTree.delete(strItemId)
 		nNo = 1
 		for oDtl in lstDtls:
-			strResult = oDtl.getStrActResult()
-			arrValues = (nNo, StringUtil.nvl(oDtl.getStrActSbst(), ""), UiTheme.getResultText(strResult))
-			strColorName = UiTheme.getResultColorName(strResult)
-			if StringUtil.isEmpty(strColorName):
-				self.m_oTree.insert("", tk.END, values=arrValues)
-			else:
-				self.m_oTree.insert("", tk.END, values=arrValues, tags=(strColorName,))
+			arrValues = (nNo, StringUtil.nvl(oDtl.getStrActSbst(), ""), UiTheme.getDtlResultText(oDtl))
+			strTagName = UiTheme.getDtlTagName(oDtl.getStrActState())
+			self.m_oTree.insert("", tk.END, values=arrValues, tags=(strTagName,))
 			nNo += 1

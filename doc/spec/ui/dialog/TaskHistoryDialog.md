@@ -18,6 +18,7 @@
 | `_loadTasks()` | 하위 클래스가 구현 — 목록 조회 |
 | `_getColumnDefs()` | (컬럼키, 제목, 폭) 목록. 기본: 등록일시, 작업타입, 테스트명, 상태, 결과 |
 | `hasError(oTask) [static]` | 상태가 ERR이면 True (**확정** — ERR_MSG는 보지 않음) |
+| `_refreshDetailDialog()` | `refresh()` 끝에서 — 수행상세 창이 열려 있으면 새로 읽은 같은 작업으로 `setTask` |
 | `_addCellButtons(oTask, mapValues)` | 그 행의 [오류확인]·[수행상세] 버튼 만들기 |
 | `_placeCellButtons()` | 버튼 전부 칸 위치로 다시 놓기 |
 

@@ -8,6 +8,7 @@ class TestTaskDtlDAO:
 	SQL_SELECT_TEST_TASK_DTL = "selectTestTaskDtl"
 	SQL_INSERT_TEST_TASK_DTL = "insertTestTaskDtl"
 	SQL_UPDATE_TEST_TASK_DTL_RESULT = "updateTestTaskDtlResult"
+	SQL_UPDATE_TEST_TASK_DTL_RESET = "updateTestTaskDtlReset"
 	BIND_TASK_ID = "task_Id"
 
 	def __init__(self):
@@ -36,3 +37,7 @@ class TestTaskDtlDAO:
 	@staticmethod
 	def updateTestTaskDtlResult(oDtl):
 		DatabaseUtil.executeUpdate(TestTaskDtlDAO.SQL_UPDATE_TEST_TASK_DTL_RESULT, oDtl.toParams())
+
+	@staticmethod
+	def updateTestTaskDtlReset(oDtl):
+		DatabaseUtil.executeUpdate(TestTaskDtlDAO.SQL_UPDATE_TEST_TASK_DTL_RESET, oDtl.toParams())

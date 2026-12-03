@@ -8,6 +8,7 @@ from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
 from task.code.TaskType import TaskType
 from ui.dialog.ChildDialog import ChildDialog
+from ui.dialog.ErrorDialog import ErrorDialog
 from ui.UiTheme import UiTheme
 from util.StringUtil import StringUtil
 
@@ -15,7 +16,7 @@ from util.StringUtil import StringUtil
 class TaskDetailDialog(ChildDialog):
 
 	TITLE = "수행상세"
-	WIDTH = 760
+	WIDTH = 600
 	HEIGHT = 440
 	LABEL_COUNT = "전체 "
 	LABEL_COUNT_SUFFIX = "건"
@@ -25,16 +26,15 @@ class TaskDetailDialog(ChildDialog):
 	LABEL_RESULT = "결과 : "
 	LABEL_RUN_DATE = "수행시간 : "
 	BUTTON_CLOSE = "닫기"
+	BUTTON_ERROR = "오류"
 
 	COLUMN_NO = "no"
 	COLUMN_ACT = "act"
 	COLUMN_RESULT = "result"
-	COLUMN_RST_SBST = "rstSbst"
 	COLUMN_DEFS = (
 		(COLUMN_NO, "No", 50, tk.CENTER),
-		(COLUMN_ACT, "동작내용", 300, tk.W),
-		(COLUMN_RESULT, "결과", 80, tk.CENTER),
-		(COLUMN_RST_SBST, "수행결과", 290, tk.W),
+		(COLUMN_ACT, "동작내용", 380, tk.W),
+		(COLUMN_RESULT, "결과", 110, tk.CENTER),
 	)
 
 	def __init__(self, oParent, oTask, fnOnClose):
@@ -58,17 +58,18 @@ class TaskDetailDialog(ChildDialog):
 		lstDtls = TestTaskDtlDAO.selectTestTaskDtlList(self.m_oTask.getStrTaskId())
 		nNo = 1
 		for oDtl in lstDtls:
-			strResult = oDtl.getStrActResult()
-			strResultText = UiTheme.getResultText(TaskResult.getLabel(strResult))
-			arrValues = (nNo, StringUtil.nvl(oDtl.getStrActSbst(), ""), strResultText,
-						 StringUtil.nvl(oDtl.getStrActRstSbst(), ""))
-			strColorName = UiTheme.getResultColorName(strResult)
-			if StringUtil.isEmpty(strColorName):
-				self.m_oTree.insert("", tk.END, values=arrValues)
-			else:
-				self.m_oTree.insert("", tk.END, values=arrValues, tags=(strColorName,))
+			arrValues = (nNo, StringUtil.nvl(oDtl.getStrActSbst(), ""), UiTheme.getDtlResultText(oDtl))
+			strTagName = UiTheme.getDtlTagName(oDtl.getStrActState())
+			self.m_oTree.insert("", tk.END, values=arrValues, tags=(strTagName,))
 			nNo += 1
 		self.m_oCountVar.set(TaskDetailDialog.LABEL_COUNT + str(len(lstDtls)) + TaskDetailDialog.LABEL_COUNT_SUFFIX)
+
+	def getTaskId(self):
+		return self.m_oTask.getStrTaskId()
+
+	def setTask(self, oTask):
+		self.m_oTask = oTask
+		self.refresh()
 
 	def _getTaskName(self):
 		strName = self.m_oTask.getStrChordNm()
@@ -103,7 +104,7 @@ class TaskDetailDialog(ChildDialog):
 		for arrDef in TaskDetailDialog.COLUMN_DEFS:
 			self.m_oTree.heading(arrDef[0], text=arrDef[1])
 			self.m_oTree.column(arrDef[0], width=arrDef[2], anchor=arrDef[3])
-		UiTheme.configureColorTags(self.m_oTree)
+		UiTheme.configureDtlTags(self.m_oTree)
 		oScrollbar = ttk.Scrollbar(oFrame, orient=tk.VERTICAL, command=self.m_oTree.yview)
 		self.m_oTree.configure(yscrollcommand=oScrollbar.set)
 		self.m_oTree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -117,3 +118,9 @@ class TaskDetailDialog(ChildDialog):
 		oCloseButton = UiTheme.createButton(oFrame, TaskDetailDialog.BUTTON_CLOSE, UiTheme.BUTTON_SECONDARY,
 											self.closeDialog)
 		oCloseButton.pack(side=tk.RIGHT)
+		oErrorButton = UiTheme.createButton(oFrame, TaskDetailDialog.BUTTON_ERROR, UiTheme.BUTTON_OUTLINE_DANGER,
+											self.openErrorDialog)
+		oErrorButton.pack(side=tk.RIGHT, padx=(0, 6))
+
+	def openErrorDialog(self):
+		self.openChild(ErrorDialog(self, self.m_oTask, None))

@@ -301,6 +301,8 @@ sequenceDiagram
 1. TEST_STATUS = WRK
 2. 서버에 업무 정보 요청 — `SystemApiClient.getServerData(domain, systemId, type)` (type에 따라 서버가 다른 정보를 보낼 수 있다)
 3. 받은 정보를 파싱해 작업 객체와 멤버변수 map에 저장 (업무가 바뀌면 멤버변수 초기화)
+   - 3-1. TestTaskDtlDTO 만들고 저장 (`_createTestDtl()`): 멤버변수 목록에 DTL_TYPE == PLAYWRIGHT면 1건만 add (ACT_TYPE: CRAWLING 작업이면 `crawling`, 아니면 `playwright` / 크롤링은 ACT_SBST `<systemId> 시스템 추출` / ACT_STATE RDY) → 메인 화면 표에 출력. 기본 업무(UI TEST)도 같은 위치
+   - 동작 상태(ACT_STATE): 4번으로 넘어가면 RDY(대기중) → **WRK(작업중)**, 끝나면 **CMP(완료)** 이고 결과 성공/실패 결정 — 크롤링은 CMP·성공 / ERR·실패 (중지 STOP)
 4. 로그인 여부(`loginYn`)에 따라 진행
    - TEST_COMM_LIST는 1줄 = 1시스템. 크롤링 시작 때 systemId로 조회해 **없을 때만 생성**하고, 그 뒤 시스템 정보 저장은 모두 **업데이트**
    - N: 로그인 프로세스를 아예 하지 않음. TEST_COMM_LIST에 시스템 정보 저장 — META_KEY 시스템ID, UPR_DIV_KEY `PL_UI_SYSTEM_INFO`, DIS_NM 시스템 이름, ALIAS_NM 시스템 URL, META_VALUE `loginYn:N,expMin:0`
@@ -361,9 +363,9 @@ flowchart LR
 │ ┌──────┬──────────────────────────────────┬──────────┐   │
 │ │  No  │ 테스트명                          │   결과   │   │  ← TEST_TASK_DTL (남색 머리글)
 │ ├──────┼──────────────────────────────────┼──────────┤   │     (TASK_ID, ACT_NO 순)
-│ │  1   │ 아이디 입력                       │  ✔ 성공  │   │  ← 초록
-│ │  2   │ 비밀번호 입력                     │  ✔ 성공  │   │  ← 초록
-│ │  3   │ 로그인 버튼 클릭                  │  ✖ 실패  │   │  ← 빨강
+│ │  1   │ 아이디 입력                       │  ✔ 성공  │   │  ← 검정·보통 (끝남)
+│ │  2   │ 비밀번호 입력                     │  ✖ 실패  │   │  ← 검정·보통 (끝남)
+│ │  3   │ 로그인 버튼 클릭                  │          │   │  ← 파랑·굵게 (WRK 작업중)
 │ └──────┴──────────────────────────────────┴──────────┘   │
 │──────────────────────────────────────────────────────────│
 │ ● 작업 수행 중 : 로그인 화면 UI 테스트 [예약목록][작업목록][오류]│  ← ● 작업 상태 색
@@ -373,7 +375,7 @@ flowchart LR
 | 영역 | 내용 |
 |---|---|
 | 테스트 명 / 테스트 내용 | 지금 수행하는(WRK) 작업의 CHORD_NM / CHORD_SBST |
-| 표 | 자식 테이블 TEST_TASK_DTL에서 현재 작업(TASK_ID)의 동작을 ACT_NO 순으로. NO는 1~N, 테스트명은 ACT_SBST, 결과는 ACT_RESULT |
+| 표 | 자식 테이블 TEST_TASK_DTL에서 현재 작업(TASK_ID)의 동작을 ACT_NO 순으로. NO는 1~N, 테스트명은 ACT_SBST(크롤링: `<systemId> 시스템 추출`), 결과는 ACT_RESULT(Y 성공 / N 실패) — **크롤링 동작은 결과 칸에 상태(대기중/작동중/완료/오류/강제종료)**. **지금 작업중(WRK)인 동작만 파랑 + 굵게**, 대기중·끝난 동작은 검정 + 보통. 동작이 만들어지거나 상태가 바뀌면 바로 갱신 |
 | 상태표시 | 작업 상태가 바뀔 때마다 메시지 (작업 등록 / 수행 중 / 종료 / 대기 중), 앞의 ● 점은 작업 상태 색 |
 | 버튼 | 예약목록(회색 테두리), 작업목록(남색), 오류(빨간 테두리) — 각 Dialog 열기 |
 
@@ -395,7 +397,7 @@ flowchart LR
 | 컬럼 | No(1~N), 테스트명, 작업타입, 상태, 결과, 수행결과확인, 수행시간(RUN_DATE) | No(1~N), 테스트명, 상태, 결과, 예약일시, 수행시간(RUN_DATE) |
 | 갱신 | 창이 열려 있는 중에도 작업 상태가 바뀌면 다시 그린다 | 같음 |
 | 결과 칸 | Y 성공 / N 실패. **상태가 ERR이면 [오류확인] 버튼** → 5.5 오류 창 (성공/실패는 완료했을 때의 결과) | 같음 |
-| 수행결과확인 | [수행상세] 버튼 → 수행상세 창 (작업 요약 + 동작별 No·동작내용·결과·수행결과) | — |
+| 수행결과확인 | [수행상세] 버튼 → 수행상세 창 (작업 요약 + 동작별 No·동작내용·결과, 메인 화면과 같은 표시 — 크롤링은 결과 칸에 상태, 작업중 동작 파랑·굵게 / [오류] 버튼 → 오류 창 / [닫기]) | — |
 
 ```
 ┌─ 작업목록 ───────────────────────────────────────────────── ✕ ┐
@@ -592,7 +594,7 @@ classDiagram
 |---|---|---|
 | `src/main` | 전체 조립 | KtopiaLauncher |
 | `engine` | 런처 기반 — 웹 실행 주소, 설정, 실행 환경, 시스템 서버 연동 | LaunchUrlParser, ProtocolRegistry, SingleInstanceServer, LauncherConfig, LauncherEnvironment, SystemApiClient |
-| `task` | 작업 관리 | ManageTestTaskList, ReservationScheduler, TaskRunner |
+| `task` | 작업 관리 | ManageTestTaskList, ReservationScheduler, TaskRunner, TaskDtlManager |
 | `task/code` | 코드값 | TaskStatus, TaskType, DtlType, TaskResult |
 | `runner` | 실행기 | UiTestRunner, CrawlingRunner, CrawlingResultSender |
 | `ui` | 트레이·공통 | TrayIcon, IconFactory, UiAction |

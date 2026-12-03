@@ -38,6 +38,8 @@
 
 실행 중(WRK)에 런처가 비정상 종료되어 WRK로 남은 작업은 init에서 다시 불러오지 않는다.
 
-이벤트(`EVENT_ADDED/RESERVED/STARTED/FINISHED/IDLE/LOGIN_REQUEST/LOGIN_DONE`)는 생성자에서 받은 `fnOnEvent(strEventType, oTask, strMessage)`로 알린다. 이 콜백은 작업 스레드에서 불리므로 UI를 직접 건드리면 안 된다.
+`notifyTaskDtlChanged(oTask)`: 실행기가 동작(TEST_TASK_DTL)을 만들거나 상태를 바꾼 뒤 부름 → DTL_CHANGED 이벤트 (메인 화면 표 갱신).
+
+이벤트(`EVENT_ADDED/RESERVED/STARTED/FINISHED/IDLE/LOGIN_REQUEST/LOGIN_DONE/DTL_CHANGED`)는 생성자에서 받은 `fnOnEvent(strEventType, oTask, strMessage)`로 알린다. 이 콜백은 작업 스레드에서 불리므로 UI를 직접 건드리면 안 된다.
 
 소스: [src/main/task/ManageTestTaskList.py](../../../src/main/task/ManageTestTaskList.py)

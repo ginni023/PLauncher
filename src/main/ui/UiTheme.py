@@ -1,6 +1,8 @@
 import ttkbootstrap as tb
 
+from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
+from task.code.TaskType import TaskType
 from util.StringUtil import StringUtil
 
 
@@ -25,6 +27,10 @@ class UiTheme:
 	COLOR_WARNING = "warning"
 	COLOR_INFO = "info"
 	TAG_COLORS = (COLOR_DEFAULT, COLOR_SUCCESS, COLOR_DANGER, COLOR_WARNING, COLOR_INFO)
+	TAG_DTL_WORKING = "dtlWorking"
+	TAG_DTL_NORMAL = "dtlNormal"
+	COLOR_DTL_WORKING = "#0D6EFD"
+	COLOR_DTL_NORMAL = "#000000"
 
 	BUTTON_PRIMARY = "primary"
 	BUTTON_SECONDARY = "secondary"
@@ -97,6 +103,24 @@ class UiTheme:
 	def configureColorTags(oTree):
 		for strColorName in UiTheme.TAG_COLORS:
 			oTree.tag_configure(strColorName, foreground=UiTheme.getColor(strColorName))
+
+	@staticmethod
+	def configureDtlTags(oTree):
+		oTree.tag_configure(UiTheme.TAG_DTL_WORKING, foreground=UiTheme.COLOR_DTL_WORKING, font=UiTheme.FONT_BOLD)
+		oTree.tag_configure(UiTheme.TAG_DTL_NORMAL, foreground=UiTheme.COLOR_DTL_NORMAL, font=UiTheme.FONT)
+
+	@staticmethod
+	def getDtlTagName(strActState):
+		if StringUtil.equalsIgnoreCase(strActState, TaskStatus.WRK):
+			return UiTheme.TAG_DTL_WORKING
+		return UiTheme.TAG_DTL_NORMAL
+
+	@staticmethod
+	def getDtlResultText(oDtl):
+		if StringUtil.equalsIgnoreCase(oDtl.getStrActType(), TaskType.CRAWLING):
+			return TaskStatus.getName(oDtl.getStrActState())
+		strResult = TaskResult.getLabel(oDtl.getStrActResult())
+		return UiTheme.getResultText(strResult)
 
 	@staticmethod
 	def createButton(oParent, strText, strBootstyle, fnCommand):

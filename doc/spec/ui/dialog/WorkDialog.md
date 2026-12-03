@@ -6,7 +6,9 @@
 
 - 위: 테스트 명(CHORD_NM), 테스트 내용(CHORD_SBST, 3줄) — 굵은 라벨 + 내용
 - 가운데 표(남색 머리글): 표시 중인 작업의 TEST_TASK_DTL — No(1~N), 테스트명(ACT_SBST), 결과(ACT_RESULT)
-  - 결과가 성공이면 행 전체 초록 + `✔`, 실패면 빨강 + `✖` (판단 기준은 UiTheme)
+  - 결과 칸 (`UiTheme.getDtlResultText`): **크롤링 동작(ACT_TYPE `crawling`)은 상태(ACT_STATE) 이름** — 대기중 / 작동중 / 완료 / 오류 / 강제종료 (**확정**). 그 밖의 동작은 ACT_RESULT Y → `✔ 성공`, N → `✖ 실패`
+  - 글자: **지금 작업중(ACT_STATE = WRK)인 동작만 파란색 + 굵게**, 대기중·이미 끝난 동작은 검정 + 보통 굵기 (`UiTheme.getDtlTagName`, **확정**)
+  - 동작이 만들어질 때·WRK로 바뀔 때·끝날 때 DTL_CHANGED 이벤트로 다시 읽는다
 - 아래: 상태 점(●, 작업 상태 색) + 상태 메시지, 버튼 [예약목록](회색 테두리) [작업목록](남색) [오류](빨간 테두리)
 - 자식 Dialog는 한 번에 하나, 모달
 

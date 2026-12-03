@@ -41,6 +41,7 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 │  │  ├─ ManageTestTaskList.py     #   기본/예약 QUEUE, INTERRUPT FLAG, startTask()
 │  │  ├─ ReservationScheduler.py   #   예약 시간 확인, 예약 API 주기 조회
 │  │  ├─ TaskRunner.py             #   작업 타입별 실행기 선택
+│  │  ├─ TaskDtlManager.py         #   작업 동작(TEST_TASK_DTL) 만들기·저장·끝난 상태 기록
 │  │  └─ code/                     #   코드값: TaskStatus, TaskType, DtlType, TaskResult(Y/N)
 │  ├─ runner/                      # 실행기
 │  │  ├─ UiTestRunner.py           #   UI TEST(Playwright) — 현재 임시 구현
@@ -137,6 +138,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | `selectTestTaskDtlList` | S | 작업의 동작 목록 (TASK_ID, DATA_SEQ·ACT_NO 순) |
 | `selectTestTaskDtl` | S | 동작 1건 (TASK_ID + DATA_SEQ + ACT_NO) |
 | `insertTestTaskDtl` | I | 동작 등록 (TEST_TASK_DTL 전체 컬럼) |
+| `updateTestTaskDtlReset` | U | 다시 실행할 때 동작 타입·내용·결과·상태·결과 상세·에러 CLASS·에러 메시지를 처음 값으로, 조건 TASK_ID + DATA_SEQ + ACT_NO |
 | `updateTestTaskDtlResult` | U | 동작 결과·상태·결과 상세·에러 CLASS·에러 메시지 변경, 조건 TASK_ID + DATA_SEQ + ACT_NO |
 | `insertTestComm` | I | 공통 정보 등록 (SYS_RECD_CHG_DT 제외 — 수정일은 updateTestComm에서만) |
 | `updateTestComm` | U | 공통 정보 수정 (수정일·제목·추가 제목·값·상세 설명), 조건 UPR_DIV_KEY + META_KEY |
@@ -242,6 +244,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | SYS_TRTR_ID(수행인) | 인증 아이디 삭제로 지금은 저장하지 않음 |
 | `chordToken` 저장 위치 | CHORD_ID |
 | UITEST 작업의 DTL_TYPE | PLAYWRIGHT |
+| CRAWLING 작업의 DTL_TYPE | PLAYWRIGHT (**확정** 2026-12-03) |
 | TASK_ID 생성 규칙 | **확정:** `Util.makeTaskId()` = `yyyyMMddHHmmss` + 순번(런처 시작 시 1000부터 1씩 증가), 예: `202611261839261000` |
 | 메인 UI 표의 "테스트명" / "결과" | TEST_TASK_DTL.ACT_SBST / ACT_RESULT |
 | 예약 작업 상태 흐름 | 등록 RDY → 예약 시간 도달 시 WAIT + 예약 QUEUE에 추가 → WRK → 종료 상태 |
@@ -533,6 +536,23 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - 작업타입 이름 CRAWLING: 크롤링 → **추출** (`TaskType.LABELS`, 화면 표시만 — 코드값·오류 메시지는 그대로)
   - 컬럼: No, 테스트명, 작업타입, 상태, 결과, 수행결과확인, 수행시간
   - 검증: 임시 DB(완료 Y·완료 N·오류·대기 작업) — 결과 성공/실패/[오류확인]/빈칸, 수행상세 창 동작 1건 `✖ 실패`, 오류 창에 작업 오류·동작 오류 표시, 34건 목록을 맨 아래로 스크롤해도 버튼이 행을 따라가고 머리글 위로 올라가지 않음 (화면 캡처로 확인)
+
+### 2026-12-03
+- **CRAWLING 작업의 DTL_TYPE = PLAYWRIGHT:** 주소를 해석할 때(`LaunchUrlParser.parse`) `mode=CRAWLING`이면 `DtlType.PLAYWRIGHT`를 넣어 TEST_TASK_LIST INSERT 때 함께 저장 (사용자 확정). 기본 업무·추출 업무 3번과 4번 사이에 들어갈 프로세스는 아래
+- **3번과 4번 사이 — TestTaskDtlDTO 만들고 저장 (사용자 명세):** 실행기 멤버변수 목록(`m_lstTestDtl`, 명세의 `m_aryTestDtlDTO`)에 DTL_TYPE == PLAYWRIGHT면 **TestTaskDtlDTO 1건만** add 하고 저장
+  - 새 클래스 `task/TaskDtlManager`: `createTaskDtls(oTask)`, `createPlaywrightDtl()`, `saveTaskDtl()`(이미 있으면 다시 실행으로 보고 UPDATE), `finishTaskDtls()`, `getFinishState()`
+  - 값 (사용자 확정): ACT_TYPE은 TASK_TYPE이 CRAWLING이면 `crawling`, 아니면 `playwright` (`TaskDtlManager.getActType()`), ACT_STATE 저장 때 `RDY` → 작업이 끝나면 CMP/ERR/STOP, ACT_RESULT 작업 결과(Y/N), ACT_SBST 비움(→ 아래에서 크롤링은 `<systemId> 시스템 추출`), DATA_SEQ 0, ACT_NO 1
+  - **별도 함수로 (사용자 요청 — 추가 사항을 넣을 예정):** `CrawlingRunner._createTestDtl()`(3-1단계, `_saveServerData()` 다음)·`_finishTestDtl()`, `UiTestRunner.createTestDtl()`(임시 실행기라 시작 부분에서 호출 — UI TEST 구현 때 3번 다음으로)
+  - 검증: 임시 DB — 추출 4단계 진입 시 DTL 1건 PLAYWRIGHT/RDY, 엔진 예외 → ERR/N, 크롤링 실패(_setError) → ERR/N, 같은 작업 다시 실행해도 키 중복 없이 갱신, UI TEST → CMP, 검사(VALIDATION, DTL_TYPE 없음) → 0건
+- **동작(DTL)을 메인 화면에 출력 + 상태 흐름 (사용자 명세):**
+  - ACT_STATE: 저장 때 RDY(대기중) → 4번 업무 수행으로 넘어가면 **WRK(작업중)** (`TaskDtlManager.startTaskDtls`, `CrawlingRunner._startTestDtl()`) → 끝나면 CMP(완료)/ERR + 결과 성공/실패 (크롤링: CMP·Y 성공 / ERR·N 실패, 중지 STOP)
+  - 크롤링 ACT_SBST = `<systemId> 시스템 추출` (`TaskDtlManager.getActSbst`) → 메인 표 테스트명
+  - 메인 표 글자: **WRK 동작만 파랑(`#0D6EFD`) + 굵게**, 대기중·끝난 동작은 검정 + 보통 (`UiTheme.configureDtlTags / getDtlTagName`). 결과 칸 `TaskResult.getLabel` → `✔ 성공`/`✖ 실패` (행 전체 초록·빨강 색은 없앰). **크롤링 동작(ACT_TYPE `crawling`)은 결과 칸에 상태 이름** (`UiTheme.getDtlResultText` → `TaskStatus.getName`: 대기중/작동중/완료/오류/강제종료, 사용자 요청)
+  - 화면 갱신: 실행기가 동작을 만들 때·WRK로 바꿀 때·끝낼 때 `ManageTestTaskList.notifyTaskDtlChanged()` → DTL_CHANGED 이벤트 → `KtopiaLauncher`가 표시 중인 작업이면 `refreshDisplayedTask()` (작업 스레드 → UI 큐)
+  - 다시 실행: 기존 동작 줄은 새 SQL `updateTestTaskDtlReset`(ACT_TYPE·ACT_SBST 포함)으로 처음 값으로 — 예전에 ACT_SBST 없이 저장된 줄도 채워짐
+  - 검증: 임시 DB — 추출 성공 RDY → WRK → CMP·Y, 실패 RDY → WRK → ERR·N, 상태마다 갱신 알림, 예전 줄(playwright·내용 없음) 다시 실행 시 crawling·`S1 시스템 추출`로 갱신. 메인 화면 캡처: WRK 줄만 파랑·굵게, CMP/ERR/RDY 줄 검정·보통, 결과 `✔ 성공`/`✖ 실패`
+- **수행상세 창 = 메인 화면 동작 표시 (사용자 요청):** 결과 칸 `UiTheme.getDtlResultText`(WorkDialog에서 UiTheme로 옮겨 공통), 작업중 동작 파랑·굵게 태그. **수행결과(ACT_RST_SBST) 칸 없앰**, 창 폭 760 → 600. 아래 **[오류] 버튼** → 이 작업의 ErrorDialog (수행상세 위 모달). 작업목록이 다시 읽을 때 열린 수행상세도 갱신 (`TaskHistoryDialog._refreshDetailDialog`)
+  - 검증: 화면 캡처 — 작동중(파랑·굵게) → 상태 변경 후 작업목록 갱신 시 수행상세가 완료(검정)·요약 `상태 : 완료 | 결과 : 성공`으로 바뀜, [오류] → 작업 오류 메시지 창
 
 ## 다음 할 일
 - [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)

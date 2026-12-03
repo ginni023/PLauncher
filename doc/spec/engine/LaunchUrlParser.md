@@ -25,7 +25,7 @@
 
 | 조건 | TASK_TYPE | 추가 저장 |
 |---|---|---|
-| `mode=CRAWLING` | CRAWLING | CHORD_ID=systemId (**systemId 필수**, 없으면 ValueError) |
+| `mode=CRAWLING` | CRAWLING, DTL_TYPE=PLAYWRIGHT | CHORD_ID=systemId (**systemId 필수**, 없으면 ValueError) |
 | reqProdSeq, exeSeq, chordId 모두 있음 | STANDARD, DTL_TYPE=PLAYWRIGHT | REQ_PROD_SEQ, EXE_CD, CHORD_ID |
 | chordToken 있음 | VALIDATION | CHORD_ID=chordToken |
 | 그 외 | 오류 (ValueError) | |

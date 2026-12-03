@@ -13,6 +13,7 @@ from dto.TestCommDTO import TestCommDTO
 from engine.LaunchUrlParser import LaunchUrlParser
 from engine.SystemApiClient import SystemApiClient
 from runner.CrawlingResultSender import CrawlingResultSender
+from task.TaskDtlManager import TaskDtlManager
 from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
 from util.DateUtil import DateUtil
@@ -57,6 +58,7 @@ class CrawlingRunner:
 		self.m_oEngine = None
 		self.m_oDoneEvent = None
 		self.m_strOutputDir = ""
+		self.m_lstTestDtl = []
 
 	@staticmethod
 	def run(oTask, oConfig, oStopEvent, oTaskManager):
@@ -68,13 +70,19 @@ class CrawlingRunner:
 		self.m_oEngine = None
 		self.m_oDoneEvent = threading.Event()
 		self.m_strOutputDir = ""
+		self.m_lstTestDtl = []
 
 	def execute(self):
 		self.initMembers()
 		try:
 			self._executeSteps()
+		except Exception:
+			self._finishTestDtl(TaskStatus.ERR, TaskResult.FAIL)
+			raise
 		finally:
 			self.m_oDoneEvent.set()
+		strState = TaskDtlManager.getFinishState(self.m_oTask, self._isStopped())
+		self._finishTestDtl(strState, self.m_oTask.getStrTestResult())
 
 	def _executeSteps(self):
 		mapParams = LaunchUrlParser.parseParams(self.m_oTask.getStrTaskAdr())
@@ -89,8 +97,10 @@ class CrawlingRunner:
 		CrawlingRunner.LOGGER.info("crawling 3 parse : %s", mapData)
 		self._applyServerData()
 		self._saveServerData()
+		self._createTestDtl()
 		if self._isStopped():
 			return
+		self._startTestDtl()
 		self._createEngine()
 		bLoginRequired = self._isLoginRequired()
 		CrawlingRunner.LOGGER.info("crawling 4 login required : %s", bLoginRequired)
@@ -110,6 +120,20 @@ class CrawlingRunner:
 		self._sendResult(strDomain, oResult)
 		self.m_oTask.setStrTestResult(TaskResult.SUCCESS)
 		self.m_oTask.setStrTestStatus(TaskStatus.CMP)
+
+	def _createTestDtl(self):
+		self.m_lstTestDtl = TaskDtlManager.createTaskDtls(self.m_oTask)
+		CrawlingRunner.LOGGER.info("crawling 3-1 task dtl : %d", len(self.m_lstTestDtl))
+		self.m_oTaskManager.notifyTaskDtlChanged(self.m_oTask)
+
+	def _startTestDtl(self):
+		TaskDtlManager.startTaskDtls(self.m_lstTestDtl)
+		CrawlingRunner.LOGGER.info("crawling 4 task dtl working : %d", len(self.m_lstTestDtl))
+		self.m_oTaskManager.notifyTaskDtlChanged(self.m_oTask)
+
+	def _finishTestDtl(self, strState, strResult):
+		TaskDtlManager.finishTaskDtls(self.m_lstTestDtl, strState, strResult)
+		self.m_oTaskManager.notifyTaskDtlChanged(self.m_oTask)
 
 	def _parseServerData(self, strResponse):
 		oData = json.loads(strResponse)

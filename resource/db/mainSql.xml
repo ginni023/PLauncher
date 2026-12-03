@@ -112,6 +112,20 @@
     )
   ]]></sql>
 
+  <sql id="updateTestTaskDtlReset" type="U"><![CDATA[
+    UPDATE TEST_TASK_DTL
+       SET ACT_TYPE     = :act_Type,
+           ACT_SBST     = :act_Sbst,
+           ACT_RESULT   = :act_Result,
+           ACT_STATE    = :act_State,
+           ACT_RST_SBST = :act_Rst_Sbst,
+           ERROR_CLASS  = :error_Class,
+           ERROR_MSG    = :error_Msg
+     WHERE TASK_ID  = :task_Id
+       AND DATA_SEQ = :data_Seq
+       AND ACT_NO   = :act_No
+  ]]></sql>
+
   <sql id="updateTestTaskDtlResult" type="U"><![CDATA[
     UPDATE TEST_TASK_DTL
        SET ACT_RESULT   = :act_Result,
