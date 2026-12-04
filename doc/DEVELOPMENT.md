@@ -554,10 +554,15 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 - **수행상세 창 = 메인 화면 동작 표시 (사용자 요청):** 결과 칸 `UiTheme.getDtlResultText`(WorkDialog에서 UiTheme로 옮겨 공통), 작업중 동작 파랑·굵게 태그. **수행결과(ACT_RST_SBST) 칸 없앰**, 창 폭 760 → 600. 아래 **[오류] 버튼** → 이 작업의 ErrorDialog (수행상세 위 모달). 작업목록이 다시 읽을 때 열린 수행상세도 갱신 (`TaskHistoryDialog._refreshDetailDialog`)
   - 검증: 화면 캡처 — 작동중(파랑·굵게) → 상태 변경 후 작업목록 갱신 시 수행상세가 완료(검정)·요약 `상태 : 완료 | 결과 : 성공`으로 바뀜, [오류] → 작업 오류 메시지 창
 
+### 2026-12-04
+- **크롤링 결과 완료 알림 API (사용자 명세):** 결과 json(`sendCrawlingRslt`)·스크린샷(`uploadMultiFiles`)을 다 보낸 뒤 `SystemApiClient.sendRstDone()` → `POST {domain}/api/ext/updateRstDataByLauncher`, 본문 keyValueDTO `systemId` = systemId, `Type` = TASK_TYPE(CRAWLING), `State` = `CMP` (키 이름 대소문자는 명세 그대로 — 서버 정보 요청의 `TYPE`과 다름). `CrawlingRunner._sendResult` 마지막에 호출, 실패하면 다른 서버 API처럼 예외 → 작업 ERR
+  - 검증: 요청 URL·본문 확인 (`{"keyValueListDTO":{"keyValueDTO":[{"key":"systemId","value":"S1"},{"key":"Type","value":"CRAWLING"},{"key":"State","value":"CMP"}]}}`). 실제 서버 미확인
+
 ## 다음 할 일
 - [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)
 - [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
+- [ ] 완료 알림 `/api/ext/updateRstDataByLauncher`: 실제 서버로 테스트, 키 이름(`Type`·`State`) 대소문자 서버와 맞는지 확인
 - [ ] 크롤링 결과 json 보내기: 실제 서버(`/api/ext/updateCrawlingData`)로 보냈을 때 **HTTP 500** (2026-12-01 17:12, 서버 내부 오류 — 서버 쪽 확인 필요)
 - [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/ext/retvUiTestInfo`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기
 - [ ] 크롤링에서 받은 시스템 이름(CHORD_NM)·URL(CHORD_SBST)을 DB에도 저장할지 (지금은 실행 중 객체에만)

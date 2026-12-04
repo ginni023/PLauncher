@@ -18,6 +18,7 @@ class SystemApiClient:
 	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
 	UPLOAD_SCREENSHOTS_PATH = "/api/ext/uploadCrawlingScreenShots"
+	SEND_RST_DONE_PATH = "/api/ext/updateRstDataByLauncher"
 	SEND_TIMEOUT_SECONDS = 120
 	HEADER_CONTENT_TYPE = "Content-Type"
 	HEADER_SYSTEM_ID = "X-SystemId"
@@ -41,6 +42,8 @@ class SystemApiClient:
 	REQUEST_SYSTEM_ID = "systemId"
 	REQUEST_TYPE = "TYPE"
 	REQUEST_FIRST_YN = "firstYn"
+	REQUEST_DONE_TYPE = "Type"
+	REQUEST_DONE_STATE = "State"
 	REQUEST_KEY_VALUE_LIST = "keyValueListDTO"
 	REQUEST_KEY_VALUE = "keyValueDTO"
 	REQUEST_KEY = "key"
@@ -100,6 +103,18 @@ class SystemApiClient:
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_CRAWLING_RSLT_PATH)
 		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
 		return SystemApiClient.postJson(strUrl, mapRequest, SystemApiClient.SEND_TIMEOUT_SECONDS)
+
+	@staticmethod
+	def sendRstDone(strDomain, strSystemId, strType, strState):
+		SystemApiClient.LOGGER.info("sendRstDone domain : [%s] systemId : [%s] type : [%s] state : [%s]", strDomain,
+									strSystemId, strType, strState)
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_RST_DONE_PATH)
+		lstKeyValues = []
+		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
+		lstKeyValues.append((SystemApiClient.REQUEST_DONE_TYPE, strType))
+		lstKeyValues.append((SystemApiClient.REQUEST_DONE_STATE, strState))
+		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
+		return SystemApiClient.postJson(strUrl, mapRequest)
 
 	@staticmethod
 	def buildKeyValueRequest(lstKeyValues):

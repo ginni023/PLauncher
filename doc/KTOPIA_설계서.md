@@ -312,7 +312,7 @@ sequenceDiagram
      - 세션 저장 일시 + expMin(분) ≤ 현재 시각 → 세션 만료 → 로그인해서 크롤러로 세션을 다시 저장
    - 로그인: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:<저장된 expMin, 없으면 20>`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
 5. 크롤링 — `CrawlerEngine.crawl()`
-6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서)
+6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서) → 다 보내면 완료 알림 `sendRstDone` (`/api/ext/updateRstDataByLauncher`, keyValueDTO `systemId`, `Type`=CRAWLING, `State`=CMP)
 7. 성공: TEST_RESULT **Y**, TEST_STATUS **CMP**
 8. `startTask()` — 업무가 끝나면 결과와 상관없이 다음 업무로
 
@@ -612,7 +612,7 @@ classDiagram
 | 항목 | 현재 처리 | 필요한 것 |
 |---|---|---|
 | Playwright UI TEST 실행 | 임시 구현 (3초 후 완료) | TS 소스를 받는 API, 실행·결과 기록 방식 |
-| 크롤링 결과 보내기 | json(`/api/ext/updateCrawlingData`)·스크린샷(`/api/ext/uploadCrawlingScreenShots`) 보내기 구현 | 실제 서버 테스트, `user` 값 출처 |
+| 크롤링 결과 보내기 | json(`/api/ext/updateCrawlingData`)·스크린샷(`/api/ext/uploadCrawlingScreenShots`) 보내기 + 완료 알림(`/api/ext/updateRstDataByLauncher`) 구현 | 실제 서버 테스트, `user` 값 출처 |
 | 서버 정보 API (`getServerData`) | 런처가 정한 경로·키로 호출 (서버 미구현 → 지금은 ERR) | 서버 API 경로, 요청·응답 형식 확정 |
 | 예약 조회 API · 인증 API | 임시 구현 | 주소, 요청·응답 형식 |
 | 버전 확인·업데이트, 라이브러리 설치 | 없음 | 설치 절차 |

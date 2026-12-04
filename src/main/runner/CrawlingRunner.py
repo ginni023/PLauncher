@@ -223,6 +223,8 @@ class CrawlingRunner:
 		lstUploadResponses = CrawlingResultSender.sendScreenshots(strDomain, CrawlingRunner.UPLOAD_USER, strSystemId,
 																  self.m_strOutputDir, nMaxBytes)
 		CrawlingRunner.LOGGER.info("crawling 6 send screenshots done : %d times", len(lstUploadResponses))
+		strResponse = SystemApiClient.sendRstDone(strDomain, strSystemId, strType, TaskStatus.CMP)
+		CrawlingRunner.LOGGER.info("crawling 6 send done : %s", strResponse)
 
 	def _loadSystemInfo(self):
 		oComm = TestCommDTO()

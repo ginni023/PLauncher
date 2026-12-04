@@ -16,6 +16,7 @@
 | `addCommonHeaders(oRequest)` | 공통 헤더 추가: `User-Agent: Launcher` + `addAuthHeader()`. 토큰 헤더를 넣었는지 돌려줌. **모든 서버 API 요청은 이 메서드를 거친다** |
 | `addAuthHeader(oRequest)` | 토큰이 있으면 `Authorization: Bearer <토큰>` 헤더 추가, 추가했는지 돌려줌 |
 | `sendCrawlingRslt(strDomain, lstKeyValues)` | 크롤링 결과(json) 보내기. `POST {domain}/api/ext/updateCrawlingData` (`SEND_CRAWLING_RSLT_PATH`), 본문 `{"keyValueListDTO":{"keyValueDTO":[{key, value}...]}}`, 제한 시간 120초. 응답 문자열 반환 |
+| `sendRstDone(strDomain, strSystemId, strType, strState)` | 결과 다 보냈다고 알리기. `POST {domain}/api/ext/updateRstDataByLauncher` (`SEND_RST_DONE_PATH`), 본문 keyValueDTO `systemId`, `Type`, `State` (예: `S1`, `CRAWLING`, `CMP` — 키 이름은 사용자 명세 그대로), 제한 시간 10초. 응답 문자열 반환 |
 | `uploadMultiFiles(lstFiles, strDomain, strUser, strSystemId, strFirstYn)` | 스크린샷 파일 업로드. `POST {domain}/api/ext/uploadCrawlingScreenShots` (`UPLOAD_SCREENSHOTS_PATH`), `multipart/form-data`(필드 `files`, filename은 파일 이름만), 헤더 `X-SystemId` = systemId, `X-Token` = API 토큰, `X-User-Agent` = `Launcher`, `X-First-Yn` = 첫 전송 여부(Y/N) + 공통 헤더. multipart 본문은 파일만 담으므로 systemId 같은 값은 `X-` 헤더로 보낸다 (json API는 본문 keyValueDTO에 담음). `strUser`는 아직 보내지 않음. 제한 시간 120초. 로그에는 파일 이름·바이트 수만. 응답 문자열 반환 |
 | `buildMultipartBody(lstFiles, strBoundary)` | multipart 본문 바이트 만들기 (Content-Type은 확장자로, 모르면 `application/octet-stream`) |
 | `sendRequest(oRequest, strUrl, nTimeoutSeconds)` | 요청 보내기·응답 읽기 공통 (HTTP 오류는 ERROR 로그 후 다시 던짐) |
@@ -36,6 +37,6 @@
 - `authenticate`를 실제로 구현할 때는 설정 창에서 아직 적용 전인 토큰(`strToken` 인자)으로 보내야 한다 (저장된 토큰이 아님)
 
 - 서버 API는 아직 서버에 없다. 경로 `/api/ext/retvUiTestInfo`와 요청·응답 키는 런처에서 먼저 정한 것 — 서버가 만들어지면 맞춘다
-- 결과 json `sendCrawlingRslt`, 스크린샷 `uploadMultiFiles` 모두 구현됨 ([CrawlingResultSender](../runner/CrawlingResultSender.md), [CrawlingRunner](../runner/CrawlingRunner.md) 6단계)
+- 결과 json `sendCrawlingRslt`, 스크린샷 `uploadMultiFiles` 모두 구현됨, 다 보낸 뒤 완료 알림 `sendRstDone` ([CrawlingResultSender](../runner/CrawlingResultSender.md), [CrawlingRunner](../runner/CrawlingRunner.md) 6단계)
 
 소스: [src/main/engine/SystemApiClient.py](../../../src/main/engine/SystemApiClient.py)
