@@ -115,7 +115,8 @@ HKEY_CURRENT_USER\Software\Classes\ktopia
 | 작업 | 판단 조건 (위에서부터) | TASK_TYPE | 실행 프로세스 |
 |---|---|---|---|
 | 크롤링 | `mode=CRAWLING` | **CRAWLING** | 크롤링 |
-| UI TEST | `reqProdSeq`, `exeSeq`, `chordId` 가 있음 | **STANDARD** | Playwright UI TEST |
+| UI 테스트 기본 수행 | `mode=UITEST` + `rehearsalId` 가 있음 | **STANDARD** | Playwright UI TEST |
+| UI TEST (예전 형식) | `reqProdSeq`, `exeSeq`, `chordId` 가 있음 | **STANDARD** | Playwright UI TEST |
 | 검사(크롤링) | `chordToken` 이 있음 | **VALIDATION** | 크롤링 |
 
 **주소 저장과 파싱**
@@ -129,7 +130,12 @@ HKEY_CURRENT_USER\Software\Classes\ktopia
 ktopia://start?domain=http%3A%2F%2Flocalhost%3A8082&systemId=UI_SYSTEM_261126141219738&mode=CRAWLING
 ```
 
-**UI TEST 예**
+**UI 테스트 기본 수행 예**
+```
+ktopia://start?domain=http%3A%2F%2Flocalhost%3A8082&rehearsalId=<리허설 ID>&exeSeq=<exeSeq>&caseOrd=<caseOrd>&chordId=<chordId>&mode=UITEST
+```
+
+**UI TEST 예 (예전 형식)**
 ```
 ktopia://start?domain=http%3A%2F%2Flocalhost%3A8080&reqProdSeq=2026110545689811556&exeSeq=1&chordId=300157224&chordType=UITEST
 ```
@@ -147,6 +153,8 @@ ktopia://start?domain=http%3A%2F%2Flocalhost%3A8080&chordToken=ks7dfenv20455eoed
 | `domain` | — | 웹 도메인 (필수). TASK_ADR 안에 있음 |
 | `mode` | TASK_TYPE | `CRAWLING`이면 CRAWLING |
 | `systemId` | CHORD_ID | 시스템 ID (CRAWLING 필수) |
+| `rehearsalId` | REQ_PROD_SEQ | 리허설 ID (UITEST) |
+| `caseOrd` | PREF_RANK | 케이스 순서 (UITEST) |
 | `reqProdSeq` | REQ_PROD_SEQ | 플랜 ID (수행 SR) |
 | `exeSeq` | EXE_CD | 수행 Inst Seq |
 | `chordId` | CHORD_ID | chord ID |
@@ -291,6 +299,13 @@ sequenceDiagram
 | RESERVATION | UiTestRunner | 위와 같음 |
 | CRAWLING | CrawlingRunner | 크롤링 — whl `crawling` 패키지의 CrawlerEngine 사용 (아래 4.7) |
 | VALIDATION | CrawlingRunner | 크롤링 |
+
+### UI 테스트 기본 수행 (UiTestRunner)
+1. TEST_STATUS = WRK
+2. `getTestInfoData()` — domain 서버에 업무(테스트 수행) 정보를 요청하고 받는다 (크롤링은 시스템 정보, standard는 테스트 수행 정보). 주소 `domain + /api/ext/retvUiTestRehearsalInfo`, 요청 `{"rhsRehearsalDtlListDTO":{"rhsRehearsalDtlDTO":[{"rehearsal_Id", "exe_Seq", "case_Ord", "chord_Id"}]}}`
+3. 받은 정보 파싱 (응답 형식 정해지면)
+   - 3-1. TestTaskDtlDTO 만들고 저장 → 메인 화면 출력
+4. 업무 수행 (지금은 임시 — 3초 뒤 CMP)
 
 - `MINIMIZE_IND = Y`이면 UI TEST를 HEADLESS로 진행한다.
 - 캡처는 `SAVE_PATH`에 저장한다.

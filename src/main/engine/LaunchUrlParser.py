@@ -21,7 +21,10 @@ class LaunchUrlParser:
 	PARAM_CHORD_TOKEN = "chordToken"
 	PARAM_MODE = "mode"
 	PARAM_SYSTEM_ID = "systemId"
+	PARAM_REHEARSAL_ID = "rehearsalId"
+	PARAM_CASE_ORD = "caseOrd"
 	MODE_CRAWLING = "CRAWLING"
+	MODE_UITEST = "UITEST"
 	SCHEME_SEPARATOR = "://"
 	WINDOWS_ADDED_PATH = "/"
 	QUERY_DELIMITER = "?"
@@ -32,7 +35,7 @@ class LaunchUrlParser:
 	ERROR_INVALID_ACTION = "지원하지 않는 실행 동작입니다 : "
 	ERROR_NO_DOMAIN = "domain 파라미터가 없습니다."
 	ERROR_NO_SYSTEM_ID = "systemId 파라미터가 없습니다. (mode=CRAWLING)"
-	ERROR_UNKNOWN_TASK = "작업 타입을 알 수 없습니다. (mode=CRAWLING, reqProdSeq·exeSeq·chordId 또는 chordToken 필요)"
+	ERROR_UNKNOWN_TASK = "작업 타입을 알 수 없습니다. (mode=CRAWLING, mode=UITEST+rehearsalId, reqProdSeq·exeSeq·chordId 또는 chordToken 필요)"
 
 	def __init__(self):
 		raise TypeError("LaunchUrlParser cannot be instantiated")
@@ -68,6 +71,8 @@ class LaunchUrlParser:
 		strChordToken = LaunchUrlParser.getParam(mapParams, LaunchUrlParser.PARAM_CHORD_TOKEN)
 		strMode = LaunchUrlParser.getParam(mapParams, LaunchUrlParser.PARAM_MODE)
 		strSystemId = LaunchUrlParser.getParam(mapParams, LaunchUrlParser.PARAM_SYSTEM_ID)
+		strRehearsalId = LaunchUrlParser.getParam(mapParams, LaunchUrlParser.PARAM_REHEARSAL_ID)
+		strCaseOrd = LaunchUrlParser.getParam(mapParams, LaunchUrlParser.PARAM_CASE_ORD)
 
 		oTask = TestTaskDTO()
 		oTask.setStrTaskId(Util.makeTaskId())
@@ -82,6 +87,15 @@ class LaunchUrlParser:
 			oTask.setStrTaskType(TaskType.CRAWLING)
 			oTask.setStrDtlType(DtlType.PLAYWRIGHT)
 			oTask.setStrChordId(strSystemId)
+			return oTask
+		bRehearsal = StringUtil.equalsIgnoreCase(strMode, LaunchUrlParser.MODE_UITEST) and not StringUtil.isEmpty(strRehearsalId)
+		if bRehearsal:
+			oTask.setStrTaskType(TaskType.STANDARD)
+			oTask.setStrDtlType(DtlType.PLAYWRIGHT)
+			oTask.setStrReqProdSeq(strRehearsalId)
+			oTask.setStrExeCd(strExeSeq)
+			oTask.setStrPrefRank(strCaseOrd)
+			oTask.setStrChordId(strChordId)
 			return oTask
 		bUiTest = not StringUtil.isEmpty(strReqProdSeq) and not StringUtil.isEmpty(strExeSeq) \
 			and not StringUtil.isEmpty(strChordId)

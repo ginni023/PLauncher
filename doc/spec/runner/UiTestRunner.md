@@ -1,17 +1,31 @@
 # UiTestRunner
 
-**UI TEST(Playwright) 실행**
+**UI 테스트 기본 수행 (STANDARD)**
 
-**현재 임시 구현.** 시작하면 `createTestDtl()`로 TEST_TASK_DTL을 만들고(DTL_TYPE PLAYWRIGHT → 1건, [TaskDtlManager](../task/TaskDtlManager.md)), 동작 상태 WRK(메인 화면 갱신), 3초 기다린 뒤 CMP, 결과 "UI TEST(Playwright) 실행 기능 미구현". 동작(DTL) 상태도 CMP로 (중지면 STOP).
+작업마다 새 객체를 만들고 `initMembers()`로 멤버변수(서버에서 받은 테스트 정보, 동작 목록)를 초기화한다.
 
-기본 업무의 3·4번 사이(업무 정보 파싱 후, 실행 전)에 들어갈 DTL 만들기는 지금 임시 실행기의 시작 부분에서 부른다 — UI TEST를 구현할 때 3번 다음으로 옮긴다.
+## 실행 순서 (`execute()`)
+
+| 단계 | 내용 |
+|---|---|
+| 1 | TEST_STATUS = **WRK** — `ManageTestTaskList.startTask()`가 실행 전에 저장 |
+| 2 | `getTestInfoData()`: TASK_ADR을 `parseParams`로 읽어(값 디코딩) `SystemApiClient.getTestInfoData(domain, rehearsalId, exeSeq, caseOrd, chordId)` → `POST {domain}/api/ext/retvUiTestRehearsalInfo`. 응답 문자열은 멤버변수 `m_strTestInfo`에 보관. rehearsalId가 없는 예전 주소(reqProdSeq 형식)는 요청하지 않음 |
+| 3 | 받은 테스트 정보 파싱 — **응답 형식 정해지면 구현 예정** |
+| 3-1 | `_createTestDtl()`: TEST_TASK_DTL 만들기·저장 (DTL_TYPE PLAYWRIGHT → 1건, [TaskDtlManager](../task/TaskDtlManager.md)) + 메인 화면 갱신. 추가 처리는 이 함수에 넣는다 |
+| 4 | `_startTestDtl()`: 동작 상태 WRK. **임시:** 3초 기다린 뒤 CMP, 결과 "UI TEST(Playwright) 실행 기능 미구현" |
+| 끝 | `_finishTestDtl()`: 동작 상태를 작업 상태로 (예외 ERR·N, 중지 STOP) |
+
+서버 API 통신 실패(연결 안 됨, HTTP 오류)는 예외 → `ManageTestTaskList._runTask`에서 작업 ERR·N.
 
 ## 메서드
 
 | 메서드 | 설명 |
 |---|---|
-| `createTestDtl(oTask) [static]` | TEST_TASK_DTL 만들기·저장 (TaskDtlManager), 목록 반환. 추가 처리는 이 함수에 넣는다 |
-| `run(oTask, oConfig, oStopEvent, oTaskManager)` | 중지 신호가 오면 상태를 바꾸지 않고 돌아간다 (관리자가 STOP 처리) |
+| `run(oTask, oConfig, oStopEvent, oTaskManager) [static]` | 객체를 만들어 `execute()` |
+| `initMembers()` | 멤버변수 초기화 |
+| `execute()` | 위 순서 실행, 끝나면 `_finishTestDtl()` |
+| `getTestInfoData()` | 2단계 — 서버에 테스트 수행 정보 요청, 응답 문자열 반환 |
+| `_createTestDtl() / _startTestDtl() / _finishTestDtl(strState, strResult)` | 동작 만들기 / WRK / 끝 |
 
 ## 참고
 

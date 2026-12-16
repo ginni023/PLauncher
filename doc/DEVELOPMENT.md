@@ -558,8 +558,17 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 - **크롤링 결과 완료 알림 API (사용자 명세):** 결과 json(`sendCrawlingRslt`)·스크린샷(`uploadMultiFiles`)을 다 보낸 뒤 `SystemApiClient.sendRstDone()` → `POST {domain}/api/ext/updateRstDataByLauncher`, 본문 keyValueDTO `systemId` = systemId, `Type` = TASK_TYPE(CRAWLING), `State` = `CMP` (키 이름 대소문자는 명세 그대로 — 서버 정보 요청의 `TYPE`과 다름). `CrawlingRunner._sendResult` 마지막에 호출, 실패하면 다른 서버 API처럼 예외 → 작업 ERR
   - 검증: 요청 URL·본문 확인 (`{"keyValueListDTO":{"keyValueDTO":[{"key":"systemId","value":"S1"},{"key":"Type","value":"CRAWLING"},{"key":"State","value":"CMP"}]}}`). 실제 서버 미확인
 
+### 2026-12-16
+- **UI 테스트 기본 수행 로직 시작 (사용자 명세):**
+  - 주소: `ktopia://start?domain=…&rehearsalId=…&exeSeq=…&caseOrd=…&chordId=…&mode=UITEST` — **`mode=UITEST` + `rehearsalId` 있으면** STANDARD(DTL_TYPE PLAYWRIGHT). 파라미터는 모두 디코딩. 저장: REQ_PROD_SEQ = rehearsalId, EXE_CD = exeSeq, PREF_RANK = caseOrd, CHORD_ID = chordId (런처 결정 — 실행기는 TASK_ADR에서 다시 읽음)
+  - 실행 동작 `start`는 다른 주소와 같이 필수 (처음 받은 예시에 `start`가 빠져 있었음 — 사용자 확인, 웹에서 `'ktopia://start?domain=' + …`로)
+  - `UiTestRunner`를 CrawlingRunner처럼 작업마다 객체를 만드는 구조로 바꿈 (`run` → `execute`, `initMembers`, `_createTestDtl/_startTestDtl/_finishTestDtl`)
+  - 2단계 `getTestInfoData()` → `SystemApiClient.getTestInfoData()`: `POST {domain}/api/ext/retvUiTestRehearsalInfo`, 본문 `{"rhsRehearsalDtlListDTO":{"rhsRehearsalDtlDTO":[{"rehearsal_Id","exe_Seq","case_Ord","chord_Id"}]}}` (값은 문자열). 응답은 `m_strTestInfo`에 보관만 — 파싱은 응답 형식을 받은 뒤
+  - 검증: `ktopia://start?`·`ktopia://start/?`(Windows 표준화) STANDARD로 해석, `start` 없으면 오류, 값 디코딩(`RH 001/가`, `C&1`), 요청 URL·본문 확인, 통신 실패 시 예외(작업 ERR). 실제 서버 미확인
+
 ## 다음 할 일
 - [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)
+- [ ] UI 테스트 기본 수행: `retvUiTestRehearsalInfo` 응답 형식 받아 3번(파싱) 이후 구현, 실제 서버 테스트
 - [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
 - [ ] 완료 알림 `/api/ext/updateRstDataByLauncher`: 실제 서버로 테스트, 키 이름(`Type`·`State`) 대소문자 서버와 맞는지 확인

@@ -26,7 +26,8 @@
 | 조건 | TASK_TYPE | 추가 저장 |
 |---|---|---|
 | `mode=CRAWLING` | CRAWLING, DTL_TYPE=PLAYWRIGHT | CHORD_ID=systemId (**systemId 필수**, 없으면 ValueError) |
-| reqProdSeq, exeSeq, chordId 모두 있음 | STANDARD, DTL_TYPE=PLAYWRIGHT | REQ_PROD_SEQ, EXE_CD, CHORD_ID |
+| `mode=UITEST` + rehearsalId 있음 | STANDARD, DTL_TYPE=PLAYWRIGHT (**UI 테스트 기본 수행**) | REQ_PROD_SEQ=rehearsalId, EXE_CD=exeSeq, PREF_RANK=caseOrd, CHORD_ID=chordId |
+| reqProdSeq, exeSeq, chordId 모두 있음 |  STANDARD, DTL_TYPE=PLAYWRIGHT | REQ_PROD_SEQ, EXE_CD, CHORD_ID |
 | chordToken 있음 | VALIDATION | CHORD_ID=chordToken |
 | 그 외 | 오류 (ValueError) | |
 

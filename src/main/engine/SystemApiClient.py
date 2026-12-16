@@ -15,6 +15,7 @@ class SystemApiClient:
 	LOGGER = logging.getLogger(__name__)
 	FILE_LOGGER = LogUtil.getFileOnlyLogger(__name__)
 	SERVER_DATA_PATH = "/api/ext/retvUiTestInfo"
+	TEST_INFO_PATH = "/api/ext/retvUiTestRehearsalInfo"
 	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
 	UPLOAD_SCREENSHOTS_PATH = "/api/ext/uploadCrawlingScreenShots"
@@ -44,6 +45,12 @@ class SystemApiClient:
 	REQUEST_FIRST_YN = "firstYn"
 	REQUEST_DONE_TYPE = "Type"
 	REQUEST_DONE_STATE = "State"
+	REQUEST_REHEARSAL_DTL_LIST = "rhsRehearsalDtlListDTO"
+	REQUEST_REHEARSAL_DTL = "rhsRehearsalDtlDTO"
+	REQUEST_REHEARSAL_ID = "rehearsal_Id"
+	REQUEST_EXE_SEQ = "exe_Seq"
+	REQUEST_CASE_ORD = "case_Ord"
+	REQUEST_CHORD_ID = "chord_Id"
 	REQUEST_KEY_VALUE_LIST = "keyValueListDTO"
 	REQUEST_KEY_VALUE = "keyValueDTO"
 	REQUEST_KEY = "key"
@@ -95,6 +102,24 @@ class SystemApiClient:
 		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
 		lstKeyValues.append((SystemApiClient.REQUEST_TYPE, strType))
 		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
+		return SystemApiClient.postJson(strUrl, mapRequest)
+
+	@staticmethod
+	def getTestInfoData(strDomain, strRehearsalId, strExeSeq, strCaseOrd, strChordId):
+		SystemApiClient.LOGGER.info("getTestInfoData domain : [%s] rehearsalId : [%s] exeSeq : [%s] caseOrd : [%s] chordId : [%s]",
+									strDomain, strRehearsalId, strExeSeq, strCaseOrd, strChordId)
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.TEST_INFO_PATH)
+		mapDtl = {}
+		mapDtl[SystemApiClient.REQUEST_REHEARSAL_ID] = strRehearsalId
+		mapDtl[SystemApiClient.REQUEST_EXE_SEQ] = strExeSeq
+		mapDtl[SystemApiClient.REQUEST_CASE_ORD] = strCaseOrd
+		mapDtl[SystemApiClient.REQUEST_CHORD_ID] = strChordId
+		lstDtl = []
+		lstDtl.append(mapDtl)
+		mapDtlList = {}
+		mapDtlList[SystemApiClient.REQUEST_REHEARSAL_DTL] = lstDtl
+		mapRequest = {}
+		mapRequest[SystemApiClient.REQUEST_REHEARSAL_DTL_LIST] = mapDtlList
 		return SystemApiClient.postJson(strUrl, mapRequest)
 
 	@staticmethod
