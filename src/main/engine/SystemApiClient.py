@@ -3,6 +3,7 @@ import logging
 import mimetypes
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -16,6 +17,9 @@ class SystemApiClient:
 	FILE_LOGGER = LogUtil.getFileOnlyLogger(__name__)
 	SERVER_DATA_PATH = "/api/ext/retvUiTestInfo"
 	TEST_INFO_PATH = "/api/ext/retvUiTestRehearsalInfo"
+	DOWNLOAD_PATH = "/api/ext/download?path="
+	DOWNLOAD_PATH_SAFE_CHARS = "/"
+	METHOD_GET = "GET"
 	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
 	UPLOAD_SCREENSHOTS_PATH = "/api/ext/uploadCrawlingScreenShots"
@@ -121,6 +125,24 @@ class SystemApiClient:
 		mapRequest = {}
 		mapRequest[SystemApiClient.REQUEST_REHEARSAL_DTL_LIST] = mapDtlList
 		return SystemApiClient.postJson(strUrl, mapRequest)
+
+	@staticmethod
+	def downloadFile(strDomain, strPath):
+		SystemApiClient.LOGGER.info("downloadFile domain : [%s] path : [%s]", strDomain, strPath)
+		strQuery = urllib.parse.quote(strPath, safe=SystemApiClient.DOWNLOAD_PATH_SAFE_CHARS)
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.DOWNLOAD_PATH + strQuery)
+		oRequest = urllib.request.Request(strUrl, method=SystemApiClient.METHOD_GET)
+		bHasToken = SystemApiClient.addCommonHeaders(oRequest)
+		SystemApiClient.LOGGER.info("api request : %s (token %s)", strUrl, bHasToken)
+		try:
+			with urllib.request.urlopen(oRequest, timeout=SystemApiClient.SEND_TIMEOUT_SECONDS) as oResponse:
+				byResponse = oResponse.read()
+		except urllib.error.HTTPError as oException:
+			strErrorBody = oException.read().decode(SystemApiClient.ENCODING, errors="replace")
+			SystemApiClient.LOGGER.error("api error : %s %s %s", strUrl, oException.code, strErrorBody)
+			raise
+		SystemApiClient.LOGGER.info("api download : %s %d bytes", strUrl, len(byResponse))
+		return byResponse
 
 	@staticmethod
 	def sendCrawlingRslt(strDomain, lstKeyValues):

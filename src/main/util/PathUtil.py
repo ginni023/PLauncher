@@ -7,6 +7,7 @@ class PathUtil:
 	RESOURCE_DIR_NAME = "resource"
 	DB_DIR_NAME = "db"
 	LOG_DIR_NAME = "log"
+	PLAYWRIGHT_DIR_NAME = "playwright"
 	SOURCE_DEPTH_FROM_ROOT = 3
 
 	def __init__(self):
@@ -31,3 +32,8 @@ class PathUtil:
 	def getLogDir():
 		strAppDir = PathUtil.getAppDir()
 		return os.path.join(strAppDir, PathUtil.LOG_DIR_NAME)
+
+	@staticmethod
+	def getPlaywrightDir():
+		strAppDir = PathUtil.getAppDir()
+		return os.path.join(strAppDir, PathUtil.PLAYWRIGHT_DIR_NAME)

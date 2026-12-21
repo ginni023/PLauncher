@@ -11,5 +11,6 @@
 | `getAppDir()` | 기준 폴더 |
 | `getDbDir()` | `<기준>/resource/db` |
 | `getLogDir()` | `<기준>/log` |
+| `getPlaywrightDir()` | `<기준>/playwright` (Playwright 스크립트·config 폴더) |
 
 소스: [src/main/util/PathUtil.py](../../../src/main/util/PathUtil.py)

@@ -616,7 +616,7 @@ classDiagram
 | `ui/dialog` | 창 | WorkDialog, ChildDialog, TaskHistoryDialog, TaskListDialog, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog |
 | `dto` | 객체 | TestTaskDTO, TestTaskDtlDTO, TestCommDTO |
 | `database` | DB | DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO |
-| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, FileUtil |
+| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, FileUtil, PlaywrightUtil |
 | `secure` | 보안 (예정) | — |
 
 클래스별 상세: [doc/spec/](spec/) (소스와 같은 폴더 구조)
