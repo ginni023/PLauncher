@@ -109,10 +109,15 @@ class SystemApiClient:
 	@staticmethod
 	def ping(strDomain, strToken):
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.PING_PATH)
-		oRequest = urllib.request.Request(strUrl, data=b"", method=SystemApiClient.METHOD_POST)
+		lstKeyValues = []
+		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
+		strBody = json.dumps(mapRequest, ensure_ascii=False)
+		byBody = strBody.encode(SystemApiClient.ENCODING)
+		oRequest = urllib.request.Request(strUrl, data=byBody, method=SystemApiClient.METHOD_POST)
+		oRequest.add_header(SystemApiClient.HEADER_CONTENT_TYPE, SystemApiClient.CONTENT_TYPE_JSON)
 		oRequest.add_header(SystemApiClient.HEADER_USER_AGENT, SystemApiClient.USER_AGENT_LAUNCHER)
 		oRequest.add_header(SystemApiClient.HEADER_AUTHORIZATION, SystemApiClient.AUTH_SCHEME_BEARER + strToken.strip())
-		SystemApiClient.LOGGER.info("api request : %s (token given)", strUrl)
+		SystemApiClient.LOGGER.info("api request : %s %s (token given)", strUrl, strBody)
 		return SystemApiClient.sendRequest(oRequest, strUrl, SystemApiClient.REQUEST_TIMEOUT_SECONDS)
 
 	@staticmethod

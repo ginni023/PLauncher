@@ -26,7 +26,7 @@
 | `fetchLatestVersion(strDomain, strCurrentVersion)` | 최신 런처 버전 (init 1단계). **임시:** 받은 현재 버전을 그대로 돌려줌 |
 | `fetchReservations(strDomain)` | 예약 작업 목록. **임시:** 빈 리스트 |
 | `authenticate(strDomain, strToken)` | API 토큰 인증 결과 (설정 창 [인증], domain = 시스템 도메인 RESERVATION_SYSTEM). `ping()`이 HTTP 2xx로 응답하면 True, HTTP 오류(401 등)·연결 실패·도메인 없음·토큰 빈 값이면 False (경고 로그). 로그에 토큰 값은 남기지 않음 |
-| `ping(strDomain, strToken)` | `POST {domain}/api/ext/ping` (`PING_PATH`, 본문 없음), 헤더 `User-Agent: Launcher` + `Authorization: Bearer <strToken>` — **인자로 받은 토큰**(설정 창에서 아직 적용 전인 값)으로 보냄, 제한 시간 10초. 응답 문자열 반환, 실패면 예외 |
+| `ping(strDomain, strToken)` | `POST {domain}/api/ext/ping` (`PING_PATH`), 본문 빈 keyValueListDTO `{"keyValueListDTO":{"keyValueDTO":[]}}` (`application/json`, **확정** — 본문이 없으면 서버 오류), 헤더 `User-Agent: Launcher` + `Authorization: Bearer <strToken>` — **인자로 받은 토큰**(설정 창에서 아직 적용 전인 값)으로 보냄, 제한 시간 10초. 응답 문자열 반환, 실패면 예외 |
 
 ## 참고
 

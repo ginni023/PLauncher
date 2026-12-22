@@ -587,7 +587,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 - **playwright project 이름:** `'<systemId> Tests'` (Tests 앞 띄어쓰기, 사용자 요청)
 - **다운로드 API 주소 변경 (사용자):** `GET {domain}/api/ext/downloadLibFile?path=%2Fplaywright&name=playwright.config.ts` — `SystemApiClient.downloadFile(strDomain, strPath, strName)`로 폴더·파일 이름을 나눠 받고 둘 다 URL 인코딩(`/` → `%2F`). `PlaywrightUtil.CONFIG_DOWNLOAD_PATH = "/playwright"` (이전 `/api/ext/download?path=분류/파일`은 위 기록)
   - 검증: 로컬 HTTP 서버로 요청 path 확인
-- **설정 [인증] → `/api/ext/ping` 연결 (사용자 요청):** `SystemApiClient.ping(strDomain, strToken)` 새로 — `POST {시스템 도메인}/api/ext/ping`(본문 없음, 사용자 요청으로 GET → POST), `Authorization: Bearer <입력한 토큰>` + `User-Agent: Launcher`. `authenticate()`가 ping 성공(HTTP 2xx)이면 True, HTTP 오류·연결 실패면 False (응답 본문은 보지 않음 — 런처 결정)
+- **설정 [인증] → `/api/ext/ping` 연결 (사용자 요청):** `SystemApiClient.ping(strDomain, strToken)` 새로 — `POST {시스템 도메인}/api/ext/ping`(사용자 요청으로 GET → POST, 본문은 빈 keyValueListDTO `{"keyValueListDTO":{"keyValueDTO":[]}}` — 본문 없이 보냈을 때 서버 오류, 사용자 확인), `Authorization: Bearer <입력한 토큰>` + `User-Agent: Launcher`. `authenticate()`가 ping 성공(HTTP 2xx)이면 True, HTTP 오류·연결 실패면 False (응답 본문은 보지 않음 — 런처 결정)
   - 검증: 로컬 HTTP 서버 — 맞는 토큰 200 → True, 틀린 토큰 401 → False, 연결 안 됨 → False, 도메인·토큰 빈 값 → False. 실제 서버 미확인
 
 ## 다음 할 일
