@@ -17,8 +17,10 @@ class SystemApiClient:
 	FILE_LOGGER = LogUtil.getFileOnlyLogger(__name__)
 	SERVER_DATA_PATH = "/api/ext/retvUiTestInfo"
 	TEST_INFO_PATH = "/api/ext/retvUiTestRehearsalInfo"
-	DOWNLOAD_PATH = "/api/ext/download?path="
-	DOWNLOAD_PATH_SAFE_CHARS = "/"
+	PING_PATH = "/api/ext/ping"
+	DOWNLOAD_PATH = "/api/ext/downloadLibFile?path="
+	DOWNLOAD_NAME_PARAM = "&name="
+	DOWNLOAD_SAFE_CHARS = ""
 	METHOD_GET = "GET"
 	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
@@ -94,8 +96,24 @@ class SystemApiClient:
 	@staticmethod
 	def authenticate(strDomain, strToken):
 		SystemApiClient.LOGGER.info("authenticate domain : [%s]", strDomain)
-		SystemApiClient.LOGGER.info("authenticate not implemented yet : %s", strDomain)
-		return not StringUtil.isEmpty(strToken)
+		if StringUtil.isEmpty(strToken):
+			return False
+		try:
+			SystemApiClient.ping(strDomain, strToken)
+		except (urllib.error.URLError, OSError, ValueError) as oException:
+			SystemApiClient.LOGGER.warning("authenticate failed : %s (%s)", strDomain, oException)
+			return False
+		SystemApiClient.LOGGER.info("authenticate ok : %s", strDomain)
+		return True
+
+	@staticmethod
+	def ping(strDomain, strToken):
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.PING_PATH)
+		oRequest = urllib.request.Request(strUrl, data=b"", method=SystemApiClient.METHOD_POST)
+		oRequest.add_header(SystemApiClient.HEADER_USER_AGENT, SystemApiClient.USER_AGENT_LAUNCHER)
+		oRequest.add_header(SystemApiClient.HEADER_AUTHORIZATION, SystemApiClient.AUTH_SCHEME_BEARER + strToken.strip())
+		SystemApiClient.LOGGER.info("api request : %s (token given)", strUrl)
+		return SystemApiClient.sendRequest(oRequest, strUrl, SystemApiClient.REQUEST_TIMEOUT_SECONDS)
 
 	@staticmethod
 	def getServerData(strDomain, strSystemId, strType):
@@ -127,10 +145,12 @@ class SystemApiClient:
 		return SystemApiClient.postJson(strUrl, mapRequest)
 
 	@staticmethod
-	def downloadFile(strDomain, strPath):
-		SystemApiClient.LOGGER.info("downloadFile domain : [%s] path : [%s]", strDomain, strPath)
-		strQuery = urllib.parse.quote(strPath, safe=SystemApiClient.DOWNLOAD_PATH_SAFE_CHARS)
-		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.DOWNLOAD_PATH + strQuery)
+	def downloadFile(strDomain, strPath, strName):
+		SystemApiClient.LOGGER.info("downloadFile domain : [%s] path : [%s] name : [%s]", strDomain, strPath, strName)
+		strQueryPath = urllib.parse.quote(strPath, safe=SystemApiClient.DOWNLOAD_SAFE_CHARS)
+		strQueryName = urllib.parse.quote(strName, safe=SystemApiClient.DOWNLOAD_SAFE_CHARS)
+		strQuery = SystemApiClient.DOWNLOAD_PATH + strQueryPath + SystemApiClient.DOWNLOAD_NAME_PARAM + strQueryName
+		strUrl = SystemApiClient.buildUrl(strDomain, strQuery)
 		oRequest = urllib.request.Request(strUrl, method=SystemApiClient.METHOD_GET)
 		bHasToken = SystemApiClient.addCommonHeaders(oRequest)
 		SystemApiClient.LOGGER.info("api request : %s (token %s)", strUrl, bHasToken)

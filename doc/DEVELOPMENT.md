@@ -571,15 +571,27 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   1. `makePlaywrightScriptFile(strFileName, strScript, strSystemId)` — `/playwright/test/<systemId>/`에 스크립트 파일 생성 (`/playwright` = 런처 폴더 아래 `playwright`, `PathUtil.getPlaywrightDir()`). 이름에 경로 문자·`..`가 있으면 ValueError
   2. `readScriptFile(strPath, strFileName)` — 파일 내용을 문자열로
   3. `existFile(strFilePath)` — 파일이 있는지 (`FileUtil.existFile`)
-  4. `checkPlaywrightConfig(strDomain, strCategory)` — `/playwright/playwright.config.ts`가 없으면 다운로드 API로 받아 저장
+  4. `checkPlaywrightConfig(strDomain)` — `/playwright/playwright.config.ts`가 없으면 다운로드 API로 받아 저장
   5. `hasSystemConfig(strSystemId)` — config에 systemId가 있는지 확인까지. **없을 때 추가할 내용은 사용자가 형식을 알려줄 예정**
-- **다운로드 API:** `SystemApiClient.downloadFile(strDomain, strPath)` — `GET {domain}/api/ext/download?path=<분류/파일>` (공통 헤더, 120초), 바이트 반환. config의 **분류 값은 사용자가 알려줄 예정** — 지금은 `checkPlaywrightConfig`의 파라미터
+- **다운로드 API:** `SystemApiClient.downloadFile(strDomain, strPath)` — `GET {domain}/api/ext/download?path=<분류/파일>` (공통 헤더, 120초), 바이트 반환. config 다운로드 path는 아래 2026-12-22 참고
 - `FileUtil.existFile / writeStringToFile / writeBytesToFile`, `PathUtil.getPlaywrightDir` 추가
 - 검증: 임시 폴더 — 스크립트 생성·읽기(한글 포함), 잘못된 이름(`../x`, `a/b`, `..`) 오류, 로컬 HTTP 서버로 config 다운로드(`/api/ext/download?path=pw%20cat/playwright.config.ts`, User-Agent Launcher) 후 저장, 두 번째는 다운로드 안 함, systemId 있음/없음 확인
 
+### 2026-12-22
+- **playwright.config.ts 다운로드 경로 확정 (사용자):** 분류 `playwright`, 파일 `playwright.config.ts` → `GET {domain}/api/ext/download?path=playwright/playwright.config.ts`. `PlaywrightUtil.CONFIG_DOWNLOAD_CATEGORY` 상수로, `checkPlaywrightConfig(strDomain)`에서 분류 파라미터 없앰
+  - 검증: 로컬 HTTP 서버로 요청 path 확인
+- **`PlaywrightUtil.editPlaywrightConfigScript(strScriptContent, oComm)` (사용자 명세):** config에 `//${SYSTEM_CONFIG}`가 있으면 그 줄 위에 시스템 project 블록 추가 — `name: '<systemId> Tests'`, `use: {...devices['Desktop Chrome'], storageState: '.auth/<systemId>.json'}`, `testMatch: /<systemId>\/.*\.spec\.ts/` (systemId = TestCommDTO META_KEY). 표시 줄은 남김(다음 시스템도 추가)
+  - 5번 마무리: `addSystemConfig(oComm)` — 없으면 추가해 저장 (CRLF 유지). `hasSystemConfig`는 `'<systemId> Tests'` 이름 전체로 비교하도록 바꿈 (`UI_SYSTEM`이 `UI_SYSTEM_1`에 걸리지 않게)
+  - 검증: 실제 config 복사본 — UI_SYSTEM_1 추가 True, 다시 False, UI_SYSTEM 추가 True, 블록 2개 표시 줄 위에 들여쓰기 맞게, 줄바꿈 CRLF 그대로(43/43), 표시 없는 문자열은 그대로
+- **시스템 목록 유효기간 표시 변경 (사용자 요청):** 만료시각(`sessionSaveDt + expMin`) 전이면 `%d시간 %d분 %d초 남았습니다`, 후면 `시간이 만료되었습니다.` (`SystemListDialog.formatRemainTime`). 1초마다 칸만 갱신(`_onTick`, `closeDialog`에서 `after_cancel`). 세션 없음·로그인 없음 표시는 그대로
+- **playwright project 이름:** `'<systemId> Tests'` (Tests 앞 띄어쓰기, 사용자 요청)
+- **다운로드 API 주소 변경 (사용자):** `GET {domain}/api/ext/downloadLibFile?path=%2Fplaywright&name=playwright.config.ts` — `SystemApiClient.downloadFile(strDomain, strPath, strName)`로 폴더·파일 이름을 나눠 받고 둘 다 URL 인코딩(`/` → `%2F`). `PlaywrightUtil.CONFIG_DOWNLOAD_PATH = "/playwright"` (이전 `/api/ext/download?path=분류/파일`은 위 기록)
+  - 검증: 로컬 HTTP 서버로 요청 path 확인
+- **설정 [인증] → `/api/ext/ping` 연결 (사용자 요청):** `SystemApiClient.ping(strDomain, strToken)` 새로 — `POST {시스템 도메인}/api/ext/ping`(본문 없음, 사용자 요청으로 GET → POST), `Authorization: Bearer <입력한 토큰>` + `User-Agent: Launcher`. `authenticate()`가 ping 성공(HTTP 2xx)이면 True, HTTP 오류·연결 실패면 False (응답 본문은 보지 않음 — 런처 결정)
+  - 검증: 로컬 HTTP 서버 — 맞는 토큰 200 → True, 틀린 토큰 401 → False, 연결 안 됨 → False, 도메인·토큰 빈 값 → False. 실제 서버 미확인
+
 ## 다음 할 일
 - [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)
-- [ ] playwright.config.ts: 다운로드 **분류** 값, systemId가 없을 때 **추가할 내용 형식** (사용자가 알려줄 예정) → 5번 추가 구현
 - [ ] UI 테스트 기본 수행: `retvUiTestRehearsalInfo` 응답 형식 받아 3번(파싱) 이후 구현, 실제 서버 테스트
 - [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
@@ -587,7 +599,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 - [ ] 크롤링 결과 json 보내기: 실제 서버(`/api/ext/updateCrawlingData`)로 보냈을 때 **HTTP 500** (2026-12-01 17:12, 서버 내부 오류 — 서버 쪽 확인 필요)
 - [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/ext/retvUiTestInfo`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기
 - [ ] 크롤링에서 받은 시스템 이름(CHORD_NM)·URL(CHORD_SBST)을 DB에도 저장할지 (지금은 실행 중 객체에만)
-- [ ] 서버 API 연동: 예약 조회, **API 토큰 인증**(설정 [인증] — 지금은 임시) (주소·요청·응답 형식 필요)
+- [ ] 서버 API 연동: 예약 조회, **API 토큰 인증**은 `/api/ext/ping` 연결됨(2026-12-22) — 실제 서버 테스트 필요
 - [ ] SYS_TRTR_ID(수행인)에 넣을 값 결정 (예: 토큰 인증 결과의 사용자 아이디)
 - [ ] 설치 과정: Node.js·Playwright 자동 설치, 버전 확인·업데이트
 - [ ] DB 관련 개발: 사용자가 다음 차수에 내용 전달 예정

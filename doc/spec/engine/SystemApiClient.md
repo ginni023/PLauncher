@@ -16,7 +16,7 @@
 | `addCommonHeaders(oRequest)` | 공통 헤더 추가: `User-Agent: Launcher` + `addAuthHeader()`. 토큰 헤더를 넣었는지 돌려줌. **모든 서버 API 요청은 이 메서드를 거친다** |
 | `addAuthHeader(oRequest)` | 토큰이 있으면 `Authorization: Bearer <토큰>` 헤더 추가, 추가했는지 돌려줌 |
 | `getTestInfoData(strDomain, strRehearsalId, strExeSeq, strCaseOrd, strChordId)` | UI 테스트 수행 정보 요청. `POST {domain}/api/ext/retvUiTestRehearsalInfo` (`TEST_INFO_PATH`), 본문 `{"rhsRehearsalDtlListDTO":{"rhsRehearsalDtlDTO":[{"rehearsal_Id", "exe_Seq", "case_Ord", "chord_Id"}]}}` (값은 디코딩된 문자열, 사용자 명세), 제한 시간 10초. 응답 문자열 반환 |
-| `downloadFile(strDomain, strPath)` | 파일 다운로드. `GET {domain}/api/ext/download?path=<분류/파일>` (`DOWNLOAD_PATH`, path는 URL 인코딩, `/`는 그대로) + 공통 헤더, 제한 시간 120초. 받은 바이트 반환 (저장은 부르는 쪽) |
+| `downloadFile(strDomain, strPath, strName)` | 파일 다운로드. `GET {domain}/api/ext/downloadLibFile?path=<폴더>&name=<파일 이름>` (`DOWNLOAD_PATH`, 값은 모두 URL 인코딩 — `/`도 `%2F`. 예: `?path=%2Fplaywright&name=playwright.config.ts`) + 공통 헤더, 제한 시간 120초. 받은 바이트 반환 (저장은 부르는 쪽) |
 | `sendCrawlingRslt(strDomain, lstKeyValues)` | 크롤링 결과(json) 보내기. `POST {domain}/api/ext/updateCrawlingData` (`SEND_CRAWLING_RSLT_PATH`), 본문 `{"keyValueListDTO":{"keyValueDTO":[{key, value}...]}}`, 제한 시간 120초. 응답 문자열 반환 |
 | `sendRstDone(strDomain, strSystemId, strType, strState)` | 결과 다 보냈다고 알리기. `POST {domain}/api/ext/updateRstDataByLauncher` (`SEND_RST_DONE_PATH`), 본문 keyValueDTO `systemId`, `Type`, `State` (예: `S1`, `CRAWLING`, `CMP` — 키 이름은 사용자 명세 그대로), 제한 시간 10초. 응답 문자열 반환 |
 | `uploadMultiFiles(lstFiles, strDomain, strUser, strSystemId, strFirstYn)` | 스크린샷 파일 업로드. `POST {domain}/api/ext/uploadCrawlingScreenShots` (`UPLOAD_SCREENSHOTS_PATH`), `multipart/form-data`(필드 `files`, filename은 파일 이름만), 헤더 `X-SystemId` = systemId, `X-Token` = API 토큰, `X-User-Agent` = `Launcher`, `X-First-Yn` = 첫 전송 여부(Y/N) + 공통 헤더. multipart 본문은 파일만 담으므로 systemId 같은 값은 `X-` 헤더로 보낸다 (json API는 본문 keyValueDTO에 담음). `strUser`는 아직 보내지 않음. 제한 시간 120초. 로그에는 파일 이름·바이트 수만. 응답 문자열 반환 |
@@ -25,7 +25,8 @@
 | `postJson(strUrl, mapRequest, nTimeoutSeconds=10)` | JSON POST (UTF-8, 기본 제한 시간 10초). 요청 로그: 콘솔·파일에 `api request : 주소 바이트 수 (token True/False)` 한 줄, **본문 전체는 파일(log/ktopia.log)에만** (`FILE_LOGGER` = `LogUtil.getFileOnlyLogger`, `api request body : ...`). 응답·HTTP 오류는 콘솔·파일 모두. `addCommonHeaders()`로 공통 헤더 추가. HTTP 오류는 주소·상태코드·응답 본문을 ERROR로 남기고 다시 던짐. |
 | `fetchLatestVersion(strDomain, strCurrentVersion)` | 최신 런처 버전 (init 1단계). **임시:** 받은 현재 버전을 그대로 돌려줌 |
 | `fetchReservations(strDomain)` | 예약 작업 목록. **임시:** 빈 리스트 |
-| `authenticate(strDomain, strToken)` | API 토큰 인증 결과 (설정 창 [인증]). **임시:** 토큰이 비어 있지 않으면 True. 로그에 토큰 값은 남기지 않음 |
+| `authenticate(strDomain, strToken)` | API 토큰 인증 결과 (설정 창 [인증], domain = 시스템 도메인 RESERVATION_SYSTEM). `ping()`이 HTTP 2xx로 응답하면 True, HTTP 오류(401 등)·연결 실패·도메인 없음·토큰 빈 값이면 False (경고 로그). 로그에 토큰 값은 남기지 않음 |
+| `ping(strDomain, strToken)` | `POST {domain}/api/ext/ping` (`PING_PATH`, 본문 없음), 헤더 `User-Agent: Launcher` + `Authorization: Bearer <strToken>` — **인자로 받은 토큰**(설정 창에서 아직 적용 전인 값)으로 보냄, 제한 시간 10초. 응답 문자열 반환, 실패면 예외 |
 
 ## 참고
 
@@ -36,7 +37,7 @@
 
 - **API 인증:** 설정(config.properties)의 `API_TOKEN`을 `Authorization: Bearer <토큰>`으로 모든 서버 API 요청에 넣는다. 토큰이 비어 있으면 헤더를 넣지 않는다. 새 API(파일 업로드 등)도 요청을 만든 뒤 `addCommonHeaders()`를 호출한다
 - **User-Agent:** 모든 서버 API 요청에 `User-Agent: Launcher`
-- `authenticate`를 실제로 구현할 때는 설정 창에서 아직 적용 전인 토큰(`strToken` 인자)으로 보내야 한다 (저장된 토큰이 아님)
+- `authenticate`는 설정 창에서 아직 적용 전인 토큰(`strToken` 인자)으로 보낸다 (저장된 토큰이 아님)
 
 - 서버 API는 아직 서버에 없다. 경로 `/api/ext/retvUiTestInfo`와 요청·응답 키는 런처에서 먼저 정한 것 — 서버가 만들어지면 맞춘다
 - 결과 json `sendCrawlingRslt`, 스크린샷 `uploadMultiFiles` 모두 구현됨, 다 보낸 뒤 완료 알림 `sendRstDone` ([CrawlingResultSender](../runner/CrawlingResultSender.md), [CrawlingRunner](../runner/CrawlingRunner.md) 6단계)

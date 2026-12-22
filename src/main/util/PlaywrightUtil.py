@@ -12,6 +12,21 @@ class PlaywrightUtil:
 	LOGGER = logging.getLogger(__name__)
 	TEST_DIR_NAME = "test"
 	CONFIG_FILE_NAME = "playwright.config.ts"
+	CONFIG_DOWNLOAD_PATH = "/playwright"
+	SYSTEM_CONFIG_MARKER = "//${SYSTEM_CONFIG}"
+	SYSTEM_NAME_SUFFIX = " Tests"
+	LINE_FEED = "\n"
+	CARRIAGE_RETURN_LINE_FEED = "\r\n"
+	SYSTEM_CONFIG_LINES = (
+		"{",
+		"    name: '{0}" + SYSTEM_NAME_SUFFIX + "',",
+		"    use: {",
+		"        ...devices['Desktop Chrome'],",
+		"        storageState: '.auth/{0}.json',",
+		"    },",
+		"    testMatch: /{0}\\/.*\\.spec\\.ts/,",
+		"},",
+	)
 	PATH_SEPARATOR = "/"
 	INVALID_NAME_CHARS = ("/", "\\", ":")
 	PARENT_DIR = ".."
@@ -47,23 +62,68 @@ class PlaywrightUtil:
 		return FileUtil.existFile(strFilePath)
 
 	@staticmethod
-	def checkPlaywrightConfig(strDomain, strCategory):
+	def checkPlaywrightConfig(strDomain):
 		strConfigPath = PlaywrightUtil.getConfigPath()
 		if PlaywrightUtil.existFile(strConfigPath):
 			PlaywrightUtil.LOGGER.info("playwright config exists : %s", strConfigPath)
 			return strConfigPath
-		strDownloadPath = strCategory + PlaywrightUtil.PATH_SEPARATOR + PlaywrightUtil.CONFIG_FILE_NAME
-		PlaywrightUtil.LOGGER.info("playwright config not found, download : %s", strDownloadPath)
-		byContent = SystemApiClient.downloadFile(strDomain, strDownloadPath)
+		PlaywrightUtil.LOGGER.info("playwright config not found, download : %s", PlaywrightUtil.CONFIG_DOWNLOAD_PATH)
+		byContent = SystemApiClient.downloadFile(strDomain, PlaywrightUtil.CONFIG_DOWNLOAD_PATH,
+												   PlaywrightUtil.CONFIG_FILE_NAME)
 		FileUtil.writeBytesToFile(strConfigPath, byContent)
 		return strConfigPath
 
 	@staticmethod
 	def hasSystemConfig(strSystemId):
 		strContent = PlaywrightUtil.readScriptFile(PathUtil.getPlaywrightDir(), PlaywrightUtil.CONFIG_FILE_NAME)
-		bFound = strSystemId in strContent
+		bFound = PlaywrightUtil.getSystemConfigName(strSystemId) in strContent
 		PlaywrightUtil.LOGGER.info("playwright config system %s : %s", strSystemId, bFound)
 		return bFound
+
+	@staticmethod
+	def addSystemConfig(oComm):
+		strSystemId = oComm.getStrMetaKey()
+		if PlaywrightUtil.hasSystemConfig(strSystemId):
+			return False
+		strContent = PlaywrightUtil.readScriptFile(PathUtil.getPlaywrightDir(), PlaywrightUtil.CONFIG_FILE_NAME)
+		strEdited = PlaywrightUtil.editPlaywrightConfigScript(strContent, oComm)
+		if strEdited == strContent:
+			return False
+		strConfigPath = PlaywrightUtil.getConfigPath()
+		if PlaywrightUtil.isCrLfFile(strConfigPath):
+			strEdited = strEdited.replace(PlaywrightUtil.LINE_FEED, PlaywrightUtil.CARRIAGE_RETURN_LINE_FEED)
+		FileUtil.writeStringToFile(strConfigPath, strEdited)
+		PlaywrightUtil.LOGGER.info("playwright config system added : %s", strSystemId)
+		return True
+
+	@staticmethod
+	def isCrLfFile(strFilePath):
+		with open(strFilePath, "rb") as oFile:
+			byContent = oFile.read()
+		return PlaywrightUtil.CARRIAGE_RETURN_LINE_FEED.encode() in byContent
+
+	@staticmethod
+	def getSystemConfigName(strSystemId):
+		return "'" + strSystemId + PlaywrightUtil.SYSTEM_NAME_SUFFIX + "'"
+
+	@staticmethod
+	def editPlaywrightConfigScript(strScriptContent, oComm):
+		strSystemId = oComm.getStrMetaKey()
+		PlaywrightUtil.checkName(strSystemId)
+		nMarkerPos = strScriptContent.find(PlaywrightUtil.SYSTEM_CONFIG_MARKER)
+		if nMarkerPos < 0:
+			PlaywrightUtil.LOGGER.warning("playwright config marker not found : %s", PlaywrightUtil.SYSTEM_CONFIG_MARKER)
+			return strScriptContent
+		nLineStart = strScriptContent.rfind(PlaywrightUtil.LINE_FEED, 0, nMarkerPos) + 1
+		strIndent = strScriptContent[nLineStart:nMarkerPos]
+		strLineBreak = PlaywrightUtil.LINE_FEED
+		if PlaywrightUtil.CARRIAGE_RETURN_LINE_FEED in strScriptContent:
+			strLineBreak = PlaywrightUtil.CARRIAGE_RETURN_LINE_FEED
+		lstLines = []
+		for strLine in PlaywrightUtil.SYSTEM_CONFIG_LINES:
+			lstLines.append(strIndent + strLine.replace("{0}", strSystemId))
+		strBlock = strLineBreak.join(lstLines) + strLineBreak
+		return strScriptContent[:nLineStart] + strBlock + strScriptContent[nLineStart:]
 
 	@staticmethod
 	def checkName(strName):

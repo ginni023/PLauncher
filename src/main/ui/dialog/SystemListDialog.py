@@ -27,10 +27,13 @@ class SystemListDialog(ChildDialog):
 	REGION_CELL = "cell"
 	EXPIRE_NO_LOGIN = "로그인 없음"
 	EXPIRE_NO_SESSION = "세션 없음"
-	EXPIRE_EXPIRED = "만료 "
-	EXPIRE_UNTIL = "~ "
+	EXPIRE_EXPIRED = "시간이 만료되었습니다."
+	EXPIRE_REMAIN_FORMAT = "%d시간 %d분 %d초 남았습니다"
 	EXPIRE_MINUTES_PREFIX = " ("
 	EXPIRE_MINUTES_SUFFIX = "분)"
+	SECONDS_PER_MINUTE = 60
+	SECONDS_PER_HOUR = 3600
+	TICK_INTERVAL_MS = 1000
 
 	COLUMN_NO = "no"
 	COLUMN_NAME = "name"
@@ -51,9 +54,17 @@ class SystemListDialog(ChildDialog):
 		self.m_oCountVar = tk.StringVar(self)
 		self.m_oTree = None
 		self.m_mapSystems = {}
+		self.m_strTickId = None
 		self._buildBottomArea()
 		self._buildTable()
 		self.refresh()
+		self._scheduleTick()
+
+	def closeDialog(self):
+		if self.m_strTickId is not None:
+			self.after_cancel(self.m_strTickId)
+			self.m_strTickId = None
+		ChildDialog.closeDialog(self)
 
 	def refresh(self):
 		lstSystems = TestCommDAO.selectTestCommList(CrawlingRunner.UPR_DIV_KEY_SYSTEM_INFO)
@@ -79,6 +90,26 @@ class SystemListDialog(ChildDialog):
 				self.m_oTree.selection_add(strItemId)
 		self.m_oCountVar.set(SystemListDialog.LABEL_COUNT + str(len(lstSystems)) + SystemListDialog.LABEL_COUNT_SUFFIX)
 
+	def _scheduleTick(self):
+		self.m_strTickId = self.after(SystemListDialog.TICK_INTERVAL_MS, self._onTick)
+
+	def _onTick(self):
+		self.m_strTickId = None
+		for strItemId in self.m_oTree.get_children():
+			oSystem = self.m_mapSystems.get(strItemId)
+			if oSystem is None:
+				continue
+			self.m_oTree.set(strItemId, SystemListDialog.COLUMN_EXPIRE, self._getExpireText(oSystem))
+			self.m_oTree.item(strItemId, tags=(self._getExpireColorName(oSystem),))
+		self._scheduleTick()
+
+	@staticmethod
+	def formatRemainTime(nTotalSeconds):
+		nHours = nTotalSeconds // SystemListDialog.SECONDS_PER_HOUR
+		nMinutes = (nTotalSeconds % SystemListDialog.SECONDS_PER_HOUR) // SystemListDialog.SECONDS_PER_MINUTE
+		nSeconds = nTotalSeconds % SystemListDialog.SECONDS_PER_MINUTE
+		return SystemListDialog.EXPIRE_REMAIN_FORMAT % (nHours, nMinutes, nSeconds)
+
 	def _getExpireDateTime(self, oSystem):
 		strSaveDt = MetaValueUtil.findItem(oSystem.getStrValueDesc(), CrawlingRunner.META_KEY_SESSION_SAVE_DT)
 		oSaveDt = DateUtil.parseDateTime(strSaveDt)
@@ -94,10 +125,12 @@ class SystemListDialog(ChildDialog):
 		oExpireDt = self._getExpireDateTime(oSystem)
 		if oExpireDt is None:
 			return SystemListDialog.EXPIRE_NO_SESSION + strMinutes
-		strExpireDt = DateUtil.formatDateTime(oExpireDt)
-		if oExpireDt > DateUtil.getNow():
-			return SystemListDialog.EXPIRE_UNTIL + strExpireDt + strMinutes
-		return SystemListDialog.EXPIRE_EXPIRED + strExpireDt + strMinutes
+		oNow = DateUtil.getNow()
+		if oExpireDt > oNow:
+			oRemain = oExpireDt - oNow
+			nTotalSeconds = int(oRemain.total_seconds())
+			return SystemListDialog.formatRemainTime(nTotalSeconds)
+		return SystemListDialog.EXPIRE_EXPIRED
 
 	def _getExpireColorName(self, oSystem):
 		if not SystemEditDialog.isLoginRequired(oSystem):
