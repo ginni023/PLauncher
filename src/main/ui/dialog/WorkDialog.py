@@ -20,7 +20,7 @@ from ui.UiTheme import UiTheme
 from util.StringUtil import StringUtil
 from ui.dialog.TaskListDialog import TaskListDialog
 from ui.dialog.SystemListDialog import SystemListDialog
-from database.TestTaskDtlDAO import TestTaskDtlDAO
+from task.TaskDtlDisplay import TaskDtlDisplay
 
 
 class WorkDialog(tb.Window):
@@ -274,9 +274,9 @@ class WorkDialog(tb.Window):
 		strContent = ""
 		lstDtls = []
 		if oTask is not None:
-			strName = StringUtil.nvl(oTask.getStrChordNm(), "")
+			strName = StringUtil.nvl(oTask.getStrChordNm(), UiTheme.TASK_NAME_EMPTY)
 			strContent = StringUtil.nvl(oTask.getStrChordSbst(), "")
-			lstDtls = TestTaskDtlDAO.selectTestTaskDtlList(oTask.getStrTaskId())
+			lstDtls = TaskDtlDisplay.getDisplayDtls(oTask.getStrTaskId())
 		self.m_oTestNameVar.set(strName)
 		self.m_oContentText.configure(state=tk.NORMAL)
 		self.m_oContentText.delete("1.0", tk.END)

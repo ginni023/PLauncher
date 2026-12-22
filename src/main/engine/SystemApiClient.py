@@ -25,7 +25,8 @@ class SystemApiClient:
 	SEND_CRAWLING_RSLT_PATH = "/api/ext/updateCrawlingData"
 	REQUEST_TIMEOUT_SECONDS = 10
 	UPLOAD_SCREENSHOTS_PATH = "/api/ext/uploadCrawlingScreenShots"
-	SEND_RST_DONE_PATH = "/api/ext/updateRstDataByLauncher"
+	SEND_RST_DONE_PATH = "/api/ext/updateCrawlingDone"
+	SEND_STANDARD_RST_PATH = "/api/ext/updateUiTestRst"
 	SEND_TIMEOUT_SECONDS = 120
 	HEADER_CONTENT_TYPE = "Content-Type"
 	HEADER_SYSTEM_ID = "X-SystemId"
@@ -51,6 +52,8 @@ class SystemApiClient:
 	REQUEST_FIRST_YN = "firstYn"
 	REQUEST_DONE_TYPE = "Type"
 	REQUEST_DONE_STATE = "State"
+	REQUEST_RST_SBST = "rstSbst"
+	REQUEST_TEST_INFO = "TEST_INFO"
 	REQUEST_REHEARSAL_DTL_LIST = "rhsRehearsalDtlListDTO"
 	REQUEST_REHEARSAL_DTL = "rhsRehearsalDtlDTO"
 	REQUEST_REHEARSAL_ID = "rehearsal_Id"
@@ -185,6 +188,23 @@ class SystemApiClient:
 		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
 		lstKeyValues.append((SystemApiClient.REQUEST_DONE_TYPE, strType))
 		lstKeyValues.append((SystemApiClient.REQUEST_DONE_STATE, strState))
+		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
+		return SystemApiClient.postJson(strUrl, mapRequest)
+
+	@staticmethod
+	def sendStandardRst(strDomain, strSystemId, strType, strState, strRstSbst, strTestInfo):
+		SystemApiClient.LOGGER.info("sendStandardRst domain : [%s] systemId : [%s] type : [%s] state : [%s] rstSbst : [%s] "
+									"testInfo : [%s]", strDomain, strSystemId, strType, strState, strRstSbst, strTestInfo)
+		if StringUtil.isEmpty(SystemApiClient.SEND_STANDARD_RST_PATH):
+			SystemApiClient.LOGGER.warning("sendStandardRst skipped, api path not set")
+			return ""
+		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_STANDARD_RST_PATH)
+		lstKeyValues = []
+		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
+		lstKeyValues.append((SystemApiClient.REQUEST_DONE_TYPE, strType))
+		lstKeyValues.append((SystemApiClient.REQUEST_DONE_STATE, strState))
+		lstKeyValues.append((SystemApiClient.REQUEST_RST_SBST, strRstSbst))
+		lstKeyValues.append((SystemApiClient.REQUEST_TEST_INFO, strTestInfo))
 		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
 		return SystemApiClient.postJson(strUrl, mapRequest)
 

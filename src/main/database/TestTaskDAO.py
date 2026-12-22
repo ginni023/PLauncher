@@ -6,6 +6,7 @@ class TestTaskDAO:
 
 	SQL_INSERT_TEST_TASK = "insertTestTask"
 	SQL_UPDATE_TEST_TASK_STATUS = "updateTestTaskStatus"
+	SQL_UPDATE_TEST_TASK_CHORD = "updateTestTaskChord"
 	SQL_SELECT_TASK_LIST = "selectTaskList"
 	SQL_SELECT_RESERVATION_LIST = "selectReservationList"
 	SQL_SELECT_READY_TASK_LIST = "selectReadyTaskList"
@@ -21,6 +22,10 @@ class TestTaskDAO:
 	@staticmethod
 	def updateTestTaskStatus(oTask):
 		DatabaseUtil.executeUpdate(TestTaskDAO.SQL_UPDATE_TEST_TASK_STATUS, oTask.toParams())
+
+	@staticmethod
+	def updateTestTaskChord(oTask):
+		return DatabaseUtil.executeUpdate(TestTaskDAO.SQL_UPDATE_TEST_TASK_CHORD, oTask.toParams())
 
 	@staticmethod
 	def selectTaskList():

@@ -5,7 +5,7 @@ from tkinter import ttk
 import ttkbootstrap as tb
 
 from database.TestCommDAO import TestCommDAO
-from runner.CrawlingRunner import CrawlingRunner
+from runner.SystemSessionManager import SystemSessionManager
 from ui.dialog.ChildDialog import ChildDialog
 from ui.dialog.SystemEditDialog import SystemEditDialog
 from ui.UiTheme import UiTheme
@@ -67,7 +67,7 @@ class SystemListDialog(ChildDialog):
 		ChildDialog.closeDialog(self)
 
 	def refresh(self):
-		lstSystems = TestCommDAO.selectTestCommList(CrawlingRunner.UPR_DIV_KEY_SYSTEM_INFO)
+		lstSystems = TestCommDAO.selectTestCommList(SystemSessionManager.UPR_DIV_KEY_SYSTEM_INFO)
 		arrSelection = self.m_oTree.selection()
 		for strItemId in self.m_oTree.get_children():
 			self.m_oTree.delete(strItemId)
@@ -111,7 +111,7 @@ class SystemListDialog(ChildDialog):
 		return SystemListDialog.EXPIRE_REMAIN_FORMAT % (nHours, nMinutes, nSeconds)
 
 	def _getExpireDateTime(self, oSystem):
-		strSaveDt = MetaValueUtil.findItem(oSystem.getStrValueDesc(), CrawlingRunner.META_KEY_SESSION_SAVE_DT)
+		strSaveDt = MetaValueUtil.findItem(oSystem.getStrValueDesc(), SystemSessionManager.META_KEY_SESSION_SAVE_DT)
 		oSaveDt = DateUtil.parseDateTime(strSaveDt)
 		if oSaveDt is None:
 			return None

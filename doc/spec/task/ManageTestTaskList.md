@@ -15,7 +15,7 @@
 
 | 메서드 | 설명 |
 |---|---|
-| `getTaskName(oTask) [static]` | 표시용 이름: CHORD_NM → CHORD_ID → TASK_ID |
+| `getTaskName(oTask) [static]` | 표시용 이름: CHORD_NM만, 없거나 빈 값이면 `-` (`TASK_NAME_EMPTY`) |
 | `addTask(oTask)` | RDY로 DB 등록 → 예약이면 대기 목록, 아니면 기본 QUEUE → ADDED 이벤트 → startTask() |
 | `checkReadyTasks()` | init 5단계. DB에 남아 있는 **RDY 작업**(예약 제외, 등록 오래된 순)을 기본 QUEUE에 넣고 startTask(). 이미 QUEUE·실행 중인 작업은 건너뜀. 불러온 수 반환 |
 | `checkReservedTasks()` | init 6단계. DB의 **RDY·WAIT 예약 작업**을 불러옴: WAIT는 예약 QUEUE(FLAG=True), RDY는 예약 대기 목록 → checkReservations() → startTask(). 불러온 수 반환 |

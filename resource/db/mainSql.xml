@@ -31,6 +31,16 @@
      WHERE TASK_ID = :task_Id
   ]]></sql>
 
+  <sql id="updateTestTaskChord" type="U"><![CDATA[
+    UPDATE TEST_TASK_LIST
+       SET CHORD_ID   = :chord_Id,
+           CHORD_NM   = :chord_Nm,
+           CHORD_TYPE = :chord_Type,
+           CHORD_SBST = :chord_Sbst,
+           RESOURCE   = :resource
+     WHERE TASK_ID = :task_Id
+  ]]></sql>
+
   <sql id="selectTaskList" type="S"><![CDATA[
     SELECT TASK_ID, TASK_TYPE, DTL_TYPE, DEVICE, SYS_RECD_CRET_DT,
            TASK_ADR, TEST_STATUS, TEST_RESULT, ERR_MSG, RUN_DATE,
@@ -116,6 +126,7 @@
     UPDATE TEST_TASK_DTL
        SET ACT_TYPE     = :act_Type,
            ACT_SBST     = :act_Sbst,
+           ELM_ID       = :elm_Id,
            ACT_RESULT   = :act_Result,
            ACT_STATE    = :act_State,
            ACT_RST_SBST = :act_Rst_Sbst,

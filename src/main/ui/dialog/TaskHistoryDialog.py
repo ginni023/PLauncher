@@ -111,10 +111,7 @@ class TaskHistoryDialog(ChildDialog):
 		return StringUtil.equalsIgnoreCase(oTask.getStrTestStatus(), TaskStatus.ERR)
 
 	def _getTaskName(self, oTask):
-		strName = oTask.getStrChordNm()
-		if StringUtil.isEmpty(strName):
-			strName = oTask.getStrChordId()
-		return StringUtil.nvl(strName, "")
+		return StringUtil.nvl(oTask.getStrChordNm(), UiTheme.TASK_NAME_EMPTY)
 
 	def _buildTable(self):
 		oFrame = ttk.Frame(self, padding=(ChildDialog.PADDING, ChildDialog.PADDING, ChildDialog.PADDING, 0))

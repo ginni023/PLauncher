@@ -9,6 +9,7 @@ from util.StringUtil import StringUtil
 class UiTheme:
 
 	THEME_NAME = "flatly"
+	TASK_NAME_EMPTY = "-"
 	FONT_NAME = "맑은 고딕"
 	FONT_SIZE = 9
 	FONT = (FONT_NAME, FONT_SIZE)

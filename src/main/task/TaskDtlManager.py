@@ -5,6 +5,7 @@ from dto.TestTaskDtlDTO import TestTaskDtlDTO
 from task.code.DtlType import DtlType
 from task.code.TaskStatus import TaskStatus
 from task.code.TaskType import TaskType
+from util.PlaywrightUtil import PlaywrightUtil
 from util.StringUtil import StringUtil
 
 
@@ -42,6 +43,7 @@ class TaskDtlManager:
 		oDtl.setStrPageNo("1")
 		oDtl.setStrActState(TaskStatus.RDY)
 		oDtl.setStrActSbst(TaskDtlManager.getActSbst(oTask))
+		oDtl.setStrElmId(TaskDtlManager.getElmId(oTask))
 		return oDtl
 
 	@staticmethod
@@ -55,6 +57,12 @@ class TaskDtlManager:
 		if StringUtil.equalsIgnoreCase(oTask.getStrTaskType(), TaskType.CRAWLING):
 			return StringUtil.nvl(oTask.getStrChordId(), "") + TaskDtlManager.CRAWLING_ACT_SBST_SUFFIX
 		return None
+
+	@staticmethod
+	def getElmId(oTask):
+		if StringUtil.equalsIgnoreCase(oTask.getStrTaskType(), TaskType.CRAWLING):
+			return None
+		return PlaywrightUtil.getScriptFileName(oTask.getStrTaskId())
 
 	@staticmethod
 	def saveTaskDtl(oDtl):

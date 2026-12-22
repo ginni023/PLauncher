@@ -23,6 +23,7 @@ class ManageTestTaskList:
 	EVENT_LOGIN_DONE = "LOGIN_DONE"
 	EVENT_DTL_CHANGED = "DTL_CHANGED"
 
+	TASK_NAME_EMPTY = "-"
 	MESSAGE_ADDED = "작업 등록 : "
 	MESSAGE_RESERVATION_ADDED = "예약 작업 등록 : "
 	MESSAGE_RESERVED = "예약 작업 준비 : "
@@ -47,12 +48,7 @@ class ManageTestTaskList:
 
 	@staticmethod
 	def getTaskName(oTask):
-		strName = oTask.getStrChordNm()
-		if StringUtil.isEmpty(strName):
-			strName = oTask.getStrChordId()
-		if StringUtil.isEmpty(strName):
-			strName = oTask.getStrTaskId()
-		return strName
+		return StringUtil.nvl(oTask.getStrChordNm(), ManageTestTaskList.TASK_NAME_EMPTY)
 
 	def addTask(self, oTask):
 		with self.m_oLock:

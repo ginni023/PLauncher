@@ -36,16 +36,19 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 │  │  ├─ SingleInstanceServer.py   #   중복 실행 방지, 두 번째 실행의 주소를 기존 런처로 전달
 │  │  ├─ LauncherConfig.py         #   config.properties 관리, 런처 버전
 │  │  ├─ LauncherEnvironment.py    #   Node.js·Playwright 설치 확인
+│  │  ├─ PlaywrightInstaller.py    #   Playwright(npm @playwright/test + chromium) 설치
 │  │  └─ SystemApiClient.py        #   서버 API: 서버 정보(getServerData, Bearer 토큰) — 버전·예약 조회·인증은 임시 구현
 │  ├─ task/                        # 작업 관리
 │  │  ├─ ManageTestTaskList.py     #   기본/예약 QUEUE, INTERRUPT FLAG, startTask()
 │  │  ├─ ReservationScheduler.py   #   예약 시간 확인, 예약 API 주기 조회
 │  │  ├─ TaskRunner.py             #   작업 타입별 실행기 선택
 │  │  ├─ TaskDtlManager.py         #   작업 동작(TEST_TASK_DTL) 만들기·저장·끝난 상태 기록
+│  │  ├─ TaskDtlDisplay.py         #   화면에 보여줄 동작 목록 (playwright는 테스트별로 펼침)
 │  │  └─ code/                     #   코드값: TaskStatus, TaskType, DtlType, TaskResult(Y/N)
 │  ├─ runner/                      # 실행기
-│  │  ├─ UiTestRunner.py           #   UI TEST(Playwright) — 현재 임시 구현
+│  │  ├─ UiTestRunner.py           #   UI TEST(Playwright) — 테스트 정보 받기, 스크립트 저장, Playwright 실행·결과
 │  │  ├─ CrawlingResultSender.py   #   크롤링 결과 json 보내기 (용량 넘으면 나눠서)
+│  │  ├─ SystemSessionManager.py   #   시스템 로그인·세션 (크롤링·UI 테스트 공용)
 │  │  └─ CrawlingRunner.py         #   크롤링 — whl crawling 패키지의 CrawlerEngine 사용 (결과 json 보내기 구현, 파일 보내기 예정)
 │  ├─ ui/                          # 화면
 │  │  ├─ dialog/                   #   창: WorkDialog(메인), ChildDialog(모달 공통), TaskHistoryDialog(목록 공통),
@@ -56,7 +59,7 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 │  │  └─ UiTheme.py                #   테마·글꼴·상태 색 규칙
 │  ├─ dto/                         # 객체: TestTaskDTO, TestTaskDtlDTO, TestCommDTO
 │  ├─ database/                    # DB: DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO
-│  ├─ util/                        # 공통: Util(makeTaskId), PathUtil, StringUtil, DateUtil, MetaValueUtil, FileUtil, LogUtil, PropertiesUtil, PlaywrightUtil
+│  ├─ util/                        # 공통: Util(makeTaskId), PathUtil, StringUtil, DateUtil, MetaValueUtil, KeyValueUtil, FileUtil, LogUtil, PropertiesUtil, PlaywrightUtil
 │  └─ secure/                      # 보안 (비어 있음 — 인증·암호화가 생기면 사용)
 ├─ lib/                           # 설치용 Python 패키지 원본(whl) — 실행 중에 읽지 않음, 배포 폴더에 넣지 않음
 │  ├─ crawling-0.1.0-py3-none-any.whl          # 크롤러 (D:\pefer\crawling-py 에서 빌드)
@@ -171,11 +174,11 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
 | EXE_CD | VARCHAR | m_strExeCd | 수행 INST NUMBER (실행 주소의 exeSeq) |
 | PREF_RANK | VARCHAR | m_strPrefRank | 수행 INST 순서 |
 | CHORD_ID | VARCHAR | m_strChordId | CHORD ID (크롤링은 chordToken) |
-| CHORD_NM | VARCHAR | m_strChordNm | CHORD 명 |
+| CHORD_NM | VARCHAR | m_strChordNm | CHORD 명 (작업 목록 테스트명) — 크롤링은 systemId + " 추출", UI 테스트는 `bcdChordBasDTO.chord_Nm` |
 | CHORD_TYPE | VARCHAR | m_strChordType | CHORD 타입 |
 | CHORD_SBST | VARCHAR | m_strChordSbst | CHORD 상세정보 |
 | RESERVE_DATE | VARCHAR | m_strReserveDate | 예약일(시간) (구 START_DATE) |
-| RESOURCE | VARCHAR | m_strResource | (설명 미정) |
+| RESOURCE | VARCHAR | m_strResource | UI 테스트 시스템 아이디 (`UI_SYSTEM`) |
 | SYS_TRTR_ID | VARCHAR | m_strSysTrtrId | 수행인 (지금은 저장하지 않음 — 설정의 인증 아이디 삭제) |
 
 ### TEST_TASK_DTL — 작업 동작 테이블 (객체: TestTaskDtlDTO)
@@ -555,7 +558,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - 검증: 화면 캡처 — 작동중(파랑·굵게) → 상태 변경 후 작업목록 갱신 시 수행상세가 완료(검정)·요약 `상태 : 완료 | 결과 : 성공`으로 바뀜, [오류] → 작업 오류 메시지 창
 
 ### 2026-12-04
-- **크롤링 결과 완료 알림 API (사용자 명세):** 결과 json(`sendCrawlingRslt`)·스크린샷(`uploadMultiFiles`)을 다 보낸 뒤 `SystemApiClient.sendRstDone()` → `POST {domain}/api/ext/updateRstDataByLauncher`, 본문 keyValueDTO `systemId` = systemId, `Type` = TASK_TYPE(CRAWLING), `State` = `CMP` (키 이름 대소문자는 명세 그대로 — 서버 정보 요청의 `TYPE`과 다름). `CrawlingRunner._sendResult` 마지막에 호출, 실패하면 다른 서버 API처럼 예외 → 작업 ERR
+- **크롤링 결과 완료 알림 API (사용자 명세):** 결과 json(`sendCrawlingRslt`)·스크린샷(`uploadMultiFiles`)을 다 보낸 뒤 `SystemApiClient.sendRstDone()` → `POST {domain}/api/ext/updateRstDataByLauncher`(→ 2026-12-22 `/api/ext/updateCrawlingDone`으로 변경), 본문 keyValueDTO `systemId` = systemId, `Type` = TASK_TYPE(CRAWLING), `State` = `CMP` (키 이름 대소문자는 명세 그대로 — 서버 정보 요청의 `TYPE`과 다름). `CrawlingRunner._sendResult` 마지막에 호출, 실패하면 다른 서버 API처럼 예외 → 작업 ERR
   - 검증: 요청 URL·본문 확인 (`{"keyValueListDTO":{"keyValueDTO":[{"key":"systemId","value":"S1"},{"key":"Type","value":"CRAWLING"},{"key":"State","value":"CMP"}]}}`). 실제 서버 미확인
 
 ### 2026-12-16
@@ -589,22 +592,49 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - 검증: 로컬 HTTP 서버로 요청 path 확인
 - **설정 [인증] → `/api/ext/ping` 연결 (사용자 요청):** `SystemApiClient.ping(strDomain, strToken)` 새로 — `POST {시스템 도메인}/api/ext/ping`(사용자 요청으로 GET → POST, 본문은 빈 keyValueListDTO `{"keyValueListDTO":{"keyValueDTO":[]}}` — 본문 없이 보냈을 때 서버 오류, 사용자 확인), `Authorization: Bearer <입력한 토큰>` + `User-Agent: Launcher`. `authenticate()`가 ping 성공(HTTP 2xx)이면 True, HTTP 오류·연결 실패면 False (응답 본문은 보지 않음 — 런처 결정)
   - 검증: 로컬 HTTP 서버 — 맞는 토큰 200 → True, 틀린 토큰 401 → False, 연결 안 됨 → False, 도메인·토큰 빈 값 → False. 실제 서버 미확인
+- **작업 목록 테스트명 = CHORD_NM (사용자 요청):** 표시는 원래 CHORD_NM(없으면 CHORD_ID)인데 CHORD_NM이 DB에 저장되지 않아 CHORD_ID가 보였음. `updateTestTaskChord` SQL·`TestTaskDAO.updateTestTaskChord` 추가 (CHORD_ID·CHORD_NM·CHORD_TYPE·CHORD_SBST·RESOURCE)
+  - 테스트명은 **무조건 CHORD_NM만** 표시, null·빈 값이면 `-` (사용자 요청 — CHORD_ID·TASK_ID로 대신하지 않음). `ManageTestTaskList.getTaskName`(상태 메시지), 작업 목록·수행상세·메인 화면(`UiTheme.TASK_NAME_EMPTY`)
+  - 크롤링: 시작 때 `CrawlingRunner._updateTaskChord()` — CHORD_NM = systemId + `" 추출"` 저장 (서버 `systemNm`으로 덮어쓰던 것 없앰, systemNm은 TEST_COMM_LIST DIS_NM에만)
+  - UI 테스트 3단계: `retvUiTestRehearsalInfo` 응답의 `bcdChordBasDTO` → CHORD_ID·CHORD_NM·CHORD_SBST·CHORD_TYPE, `keyValueListDTO`의 `UI_SYSTEM` → RESOURCE, DB 저장 (`UiTestRunner._applyTestInfo`). `UI_SCRIPT` → `makePlaywrightScriptFile("<taskId>.spec.ts", …, 시스템)` (`_saveScriptFile`). UI_SYSTEM·UI_SCRIPT 없으면 오류
+  - 응답 형식은 런처 가정: 최상위에 `bcdChordBasDTO`(객체, 리스트면 첫 번째)와 `keyValueListDTO` — 실제 서버 응답으로 확인 필요
+  - keyValueListDTO 파싱을 `util/KeyValueUtil.parseKeyValueList`로 빼서 CrawlingRunner와 같이 씀
+  - 검증: 임시 DB·폴더 — 크롤링 CHORD_NM `S1 추출` DB 저장, UI 테스트 chord 4개·RESOURCE DB 저장, `playwright/test/UI_SYS/<taskId>.spec.ts` 생성(한글 포함), UI_SCRIPT 없으면 오류
+- **UI 테스트 Playwright 실행 (사용자 명세):**
+  - DB 동작은 1건 — ELM_ID = 스크립트 파일 이름(`<taskId>.spec.ts`, `TaskDtlManager.getElmId`). `updateTestTaskDtlReset`에 ELM_ID 추가
+  - 화면은 스크립트의 `test('s0010 주문서', …)` 이름마다 한 줄 (`PlaywrightUtil.getTestNames`) — 실행 중엔 메모리(`task/TaskDtlDisplay`), 끝나면 ACT_RST_SBST JSON을 펼쳐서. `WorkDialog`·`TaskDetailDialog`가 `TaskDtlDisplay.getDisplayDtls` 사용
+  - 실행 전: `engine/PlaywrightInstaller.checkPlaywright` — `@playwright/test` 없으면 PLAYWRIGHT_PATH에 package.json 만들고 `npm install --save-dev @playwright/test`, 이어서 `playwright install chromium`(이미 있으면 바로 끝남). Node.js는 NODEJS_PATH, 없으면 PATH → `checkPlaywrightConfig`(다운로드) → `addSystemConfig`(RESOURCE 시스템)
+  - 실행: `node cli.js test tests/<시스템>/<파일> --project "<시스템> Tests" --reporter=list` (MINIMIZE_IND Y가 아니면 `--headed`). 출력은 수행기록(StringIO)에 쌓고, 결과 줄(`ok`/`x` — Windows 파이프 출력 형식)을 잘라 테스트별 성공/실패를 메모리에. 중지는 `taskkill /T /F`
+  - 끝: ACT_RST_SBST = `[["테스트명","Y"],["테스트명","N"]]` JSON. 실패(실패·결과 없음·exit≠0)면 작업 ERR·N, DB 동작 ERROR_CLASS `PLAYWRIGHT_TEST_FAIL`, ERROR_MSG 수행기록 전체
+  - 결정(런처): 성공/실패 코드는 Y/N, 결과가 안 나온 테스트는 `""`, 같은 이름 테스트는 안 끝난 것부터 매칭
+  - **스크립트 저장 폴더 `playwright/test/<시스템>/` → `playwright/tests/<시스템>/` (사용자 요청)** — `PlaywrightUtil.TEST_DIR_NAME = "tests"`, playwright.config.ts의 `testDir: './tests'`와 맞춤. 실행 인자도 `tests/<시스템>/<파일>`
+  - **크롤링 로그인 세션 폴더 `playwright/auth/` → `playwright/.auth/` (사용자 요청):** config project의 `storageState: '.auth/<시스템>.json'`과 맞춤. `CrawlingRunner._createEngine`이 crawler.properties `authDir`과 상관없이 `PlaywrightUtil.getAuthDir()`(= `playwright/.auth`)로 고정. 로컬 crawler.properties도 `authDir=./playwright/.auth`로, 기존 세션 파일 1개 옮김
+  - **UI 테스트 로그인 (사용자 요청 — 크롤링 없이 크롤링의 로그인 기능만):** 4-1에 `UiTestRunner._checkLogin()` — 시스템 정보(TEST_COMM_LIST) `loginYn` Y이고 세션 파일이 없거나 `sessionSaveDt + expMin` 지났으면 크롤링 엔진 `login()`(메인 화면 로그인 안내 → [로그인 완료]) 후 세션 시간 저장. `loginYn` N이면 빈 세션 파일을 만들어 storageState 오류 방지. 시스템 정보가 없으면 세션 파일이 있을 때만 진행(없으면 "먼저 시스템 크롤링 필요" 오류)
+  - 로그인·세션 코드는 `runner/SystemSessionManager`로 빼서 CrawlingRunner와 같이 씀 (시스템 정보 조회, 엔진 설정, 세션 유효, 로그인, 세션 저장)
+  - 검증(가짜 엔진): 정보 없음 → 오류 / loginYn N → (아래 no_auth로 바뀜) / 유효+파일 → 로그인 안 함 / 만료 → 로그인·세션 시간 저장 / 파일 없음 → 로그인, 실패면 오류. 크롤링 흐름 회귀 확인. 실제 로그인 창은 미확인
+  - **로그인 없는 시스템 → `tests/no_auth/` (사용자 요청):** 스크립트를 `playwright/tests/no_auth/<taskId>.spec.ts`에 저장, config에 처음부터 있는 `No Auth Tests` project(`testMatch: /no_auth\/.*\.spec\.ts/`)로 로그인 없이 바로 실행. 시스템 project 추가·빈 세션 파일 만들기 없앰
+  - **로그인 여부는 서버가 줄 예정 (사용자):** 응답 keyValueListDTO의 `loginYn`(크롤링 서버 정보와 같은 키, Y/N — 사용자 확정)만 사용, **없으면 작업 ERR — ERR_MSG `서버에서 필수 파라미터가 전달되지 않았습니다 : loginYn`** (사용자 요청, 시스템 정보·세션 파일로 대신하지 않음)
+  - 검증(실제 Playwright): 서버 N·시스템 정보 없음 → `tests/no_auth/`에 저장, No Auth Tests로 실행 CMP·Y / loginYn 없음 → 필수 파라미터 오류 / 서버 Y·정보 없음·세션 없음 → `tests/SYS5/` 저장·config 추가 후 로그인 단계에서 오류
+  - **UI 테스트 결과 보내기 (사용자 요청):** 테스트가 끝나면(중지·실행 전 오류 제외) TASK_TYPE STANDARD일 때 keyValue `systemId`(RESOURCE), `Type`=`STANDARD`, `State`(작업 상태 CMP/ERR), `rstSbst`(ACT_RST_SBST JSON 문자열) — `UiTestRunner._sendResult()`. 처음엔 `updateRstDataByLauncher`(sendRstDone)로 했다가 **사용자 요청으로 새 API 함수 `SystemApiClient.sendStandardRst`로 변경** (sendRstDone은 크롤링 원래대로). 주소 `/api/ext/updateUiTestRst` (사용자 확정 — 잠깐 `/api/ext/updateUiTestRehearsalRst`였음). `SEND_STANDARD_RST_PATH`가 빈 값이면 경고 로그만 남기고 안 보냄
+  - **UI 테스트 결과에 `TEST_INFO` 추가 (사용자 요청):** keyValue `TEST_INFO` = `"req_prod_seq,exe_cd,pref_rank,chord_id"` (작업의 REQ_PROD_SEQ·EXE_CD·PREF_RANK·CHORD_ID를 `,`로, 사용자 확인 — 4개 모두). `UiTestRunner.buildTestInfo()`, `sendStandardRst`에 `strTestInfo` 인자. 검증: 로컬 서버에 `"R1,1,2,C1"` 도착
+  - **API 주소 변경 (사용자):** 크롤링 완료 알림 `updateRstDataByLauncher` → `/api/ext/updateCrawlingDone`, UI 테스트 결과 `/api/ext/updateUiTestRst`
+  - 검증(로컬 HTTP 서버 + 실제 Playwright): 성공 → State CMP, rstSbst `[["s0010 주문서", "Y"]]` / 실패 → State ERR, `"N"` / 주소 빈 값 → 안 보냄, 작업 CMP. 실제 서버 미확인
+  - 검증(스크래치 폴더, 실제 Node 24 + @playwright/test 1.63): 3개 테스트 중 1개 실패 → 화면 RDY→WRK→CMP/ERR 차례로, 작업 ERR·N, DB JSON·ERROR_CLASS·수행기록 저장 / 모두 성공 → CMP·Y / 4초 뒤 중지 → 프로세스 종료, STOP, 결과 `""` / 빈 폴더 자동 설치(npm + chromium) 확인 / config에 SYS2 project 추가 확인
 
 ## 다음 할 일
 - [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)
-- [ ] UI 테스트 기본 수행: `retvUiTestRehearsalInfo` 응답 형식 받아 3번(파싱) 이후 구현, 실제 서버 테스트
-- [ ] UI TEST 실행 구현: 런처 폴더의 Node.js(`NODEJS_PATH`) + `@playwright/test`로 웹에서 받은 TypeScript 소스 실행, 결과를 TEST_TASK_DTL에 기록
+- [ ] UI 테스트 기본 수행: `retvUiTestRehearsalInfo` 실제 응답으로 `bcdChordBasDTO`·`keyValueListDTO` 위치 확인, 4번(스크립트 실행) 이후 구현
+- [ ] UI 테스트 캡처(SAVE_PATH)
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
-- [ ] 완료 알림 `/api/ext/updateRstDataByLauncher`: 실제 서버로 테스트, 키 이름(`Type`·`State`) 대소문자 서버와 맞는지 확인
+- [ ] 완료 알림 `/api/ext/updateCrawlingDone`: 실제 서버로 테스트, 키 이름(`Type`·`State`) 대소문자 서버와 맞는지 확인
+- [ ] UI 테스트 결과 `/api/ext/updateUiTestRst`: 실제 서버로 테스트
 - [ ] 크롤링 결과 json 보내기: 실제 서버(`/api/ext/updateCrawlingData`)로 보냈을 때 **HTTP 500** (2026-12-01 17:12, 서버 내부 오류 — 서버 쪽 확인 필요)
 - [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/ext/retvUiTestInfo`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기
-- [ ] 크롤링에서 받은 시스템 이름(CHORD_NM)·URL(CHORD_SBST)을 DB에도 저장할지 (지금은 실행 중 객체에만)
+- [ ] 크롤링에서 받은 시스템 URL(CHORD_SBST)을 DB에도 저장할지 (CHORD_NM은 2026-12-22부터 저장)
 - [ ] 서버 API 연동: 예약 조회, **API 토큰 인증**은 `/api/ext/ping` 연결됨(2026-12-22) — 실제 서버 테스트 필요
 - [ ] SYS_TRTR_ID(수행인)에 넣을 값 결정 (예: 토큰 인증 결과의 사용자 아이디)
 - [ ] 설치 과정: Node.js·Playwright 자동 설치, 버전 확인·업데이트
 - [ ] DB 관련 개발: 사용자가 다음 차수에 내용 전달 예정
 - [ ] "명세 해석 / 임시 결정 사항" 표의 항목 확정
-- [ ] TEST_TASK_LIST.RESOURCE 컬럼 설명 확정
 - [ ] TEST_TASK_DTL 삭제 시 동작 확정 (부모 작업 삭제 시 자식 동작 함께 삭제 여부)
 - [ ] 런처가 실행 중(WRK)에 비정상 종료되어 WRK로 남은 작업 처리 방법 결정 (RDY·WAIT는 init에서 다시 불러옴, WRK는 그대로 남음)
 - [ ] 런처 버전 확인·업데이트 API 구현 (지금은 임시)

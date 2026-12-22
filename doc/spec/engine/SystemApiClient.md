@@ -4,6 +4,19 @@
 
 웹이 보낸 `domain`(또는 설정의 RESERVATION_SYSTEM) 서버와 통신한다. **통신만 하고 응답은 해석하지 않는다** — 응답 본문 문자열을 그대로 돌려주고, 해석(JSON 파싱)·저장은 API를 부른 쪽에서 한다. 실패(연결 안 됨, HTTP 오류)는 예외로 올린다 → 작업이면 `ManageTestTaskList._runTask`에서 결과 N, 상태 ERR.
 
+## API 주소 목록
+
+| 상수 | 주소 | 메서드 | 용도 |
+|---|---|---|---|
+| `SERVER_DATA_PATH` | `POST /api/ext/retvUiTestInfo` | `getServerData` | 크롤링 시스템 정보 |
+| `TEST_INFO_PATH` | `POST /api/ext/retvUiTestRehearsalInfo` | `getTestInfoData` | UI 테스트 수행 정보 |
+| `PING_PATH` | `POST /api/ext/ping` | `ping` / `authenticate` | 설정 [인증] |
+| `DOWNLOAD_PATH` | `GET /api/ext/downloadLibFile?path=…&name=…` | `downloadFile` | playwright.config.ts 다운로드 |
+| `SEND_CRAWLING_RSLT_PATH` | `POST /api/ext/updateCrawlingData` | `sendCrawlingRslt` | 크롤링 결과 json |
+| `UPLOAD_SCREENSHOTS_PATH` | `POST /api/ext/uploadCrawlingScreenShots` | `uploadMultiFiles` | 크롤링 스크린샷 |
+| `SEND_RST_DONE_PATH` | `POST /api/ext/updateCrawlingDone` (2026-12-22 변경, 이전 `/api/ext/updateRstDataByLauncher`) | `sendRstDone` | 크롤링 완료 알림 |
+| `SEND_STANDARD_RST_PATH` | `POST /api/ext/updateUiTestRst` (2026-12-22 확정) | `sendStandardRst` | UI 테스트(STANDARD) 결과 |
+
 ## 메서드
 
 | 메서드 | 설명 |
@@ -18,7 +31,8 @@
 | `getTestInfoData(strDomain, strRehearsalId, strExeSeq, strCaseOrd, strChordId)` | UI 테스트 수행 정보 요청. `POST {domain}/api/ext/retvUiTestRehearsalInfo` (`TEST_INFO_PATH`), 본문 `{"rhsRehearsalDtlListDTO":{"rhsRehearsalDtlDTO":[{"rehearsal_Id", "exe_Seq", "case_Ord", "chord_Id"}]}}` (값은 디코딩된 문자열, 사용자 명세), 제한 시간 10초. 응답 문자열 반환 |
 | `downloadFile(strDomain, strPath, strName)` | 파일 다운로드. `GET {domain}/api/ext/downloadLibFile?path=<폴더>&name=<파일 이름>` (`DOWNLOAD_PATH`, 값은 모두 URL 인코딩 — `/`도 `%2F`. 예: `?path=%2Fplaywright&name=playwright.config.ts`) + 공통 헤더, 제한 시간 120초. 받은 바이트 반환 (저장은 부르는 쪽) |
 | `sendCrawlingRslt(strDomain, lstKeyValues)` | 크롤링 결과(json) 보내기. `POST {domain}/api/ext/updateCrawlingData` (`SEND_CRAWLING_RSLT_PATH`), 본문 `{"keyValueListDTO":{"keyValueDTO":[{key, value}...]}}`, 제한 시간 120초. 응답 문자열 반환 |
-| `sendRstDone(strDomain, strSystemId, strType, strState)` | 결과 다 보냈다고 알리기. `POST {domain}/api/ext/updateRstDataByLauncher` (`SEND_RST_DONE_PATH`), 본문 keyValueDTO `systemId`, `Type`, `State` (예: `S1`, `CRAWLING`, `CMP` — 키 이름은 사용자 명세 그대로), 제한 시간 10초. 응답 문자열 반환 |
+| `sendRstDone(strDomain, strSystemId, strType, strState)` | 결과 다 보냈다고 알리기. `POST {domain}/api/ext/updateCrawlingDone` (`SEND_RST_DONE_PATH`), 본문 keyValueDTO `systemId`, `Type`, `State` (예: `S1`, `CRAWLING`, `CMP` — 키 이름은 사용자 명세 그대로), 제한 시간 10초. 응답 문자열 반환 |
+| `sendStandardRst(strDomain, strSystemId, strType, strState, strRstSbst, strTestInfo)` | UI 테스트(STANDARD) 결과 보내기. `POST {domain}/api/ext/updateUiTestRst` (`SEND_STANDARD_RST_PATH`, 빈 값이면 경고 로그만 남기고 안 보냄). 본문 keyValueDTO `systemId`, `Type`, `State`, `rstSbst`(ACT_RST_SBST JSON 문자열), `TEST_INFO`(`"req_prod_seq,exe_cd,pref_rank,chord_id"`) |
 | `uploadMultiFiles(lstFiles, strDomain, strUser, strSystemId, strFirstYn)` | 스크린샷 파일 업로드. `POST {domain}/api/ext/uploadCrawlingScreenShots` (`UPLOAD_SCREENSHOTS_PATH`), `multipart/form-data`(필드 `files`, filename은 파일 이름만), 헤더 `X-SystemId` = systemId, `X-Token` = API 토큰, `X-User-Agent` = `Launcher`, `X-First-Yn` = 첫 전송 여부(Y/N) + 공통 헤더. multipart 본문은 파일만 담으므로 systemId 같은 값은 `X-` 헤더로 보낸다 (json API는 본문 keyValueDTO에 담음). `strUser`는 아직 보내지 않음. 제한 시간 120초. 로그에는 파일 이름·바이트 수만. 응답 문자열 반환 |
 | `buildMultipartBody(lstFiles, strBoundary)` | multipart 본문 바이트 만들기 (Content-Type은 확장자로, 모르면 `application/octet-stream`) |
 | `sendRequest(oRequest, strUrl, nTimeoutSeconds)` | 요청 보내기·응답 읽기 공통 (HTTP 오류는 ERROR 로그 후 다시 던짐) |
@@ -41,5 +55,6 @@
 
 - 서버 API는 아직 서버에 없다. 경로 `/api/ext/retvUiTestInfo`와 요청·응답 키는 런처에서 먼저 정한 것 — 서버가 만들어지면 맞춘다
 - 결과 json `sendCrawlingRslt`, 스크린샷 `uploadMultiFiles` 모두 구현됨, 다 보낸 뒤 완료 알림 `sendRstDone` ([CrawlingResultSender](../runner/CrawlingResultSender.md), [CrawlingRunner](../runner/CrawlingRunner.md) 6단계)
+- UI 테스트(STANDARD) 결과는 `sendStandardRst` ([UiTestRunner](../runner/UiTestRunner.md) 5단계)
 
 소스: [src/main/engine/SystemApiClient.py](../../../src/main/engine/SystemApiClient.py)

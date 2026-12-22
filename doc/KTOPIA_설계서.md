@@ -303,9 +303,14 @@ sequenceDiagram
 ### UI 테스트 기본 수행 (UiTestRunner)
 1. TEST_STATUS = WRK
 2. `getTestInfoData()` — domain 서버에 업무(테스트 수행) 정보를 요청하고 받는다 (크롤링은 시스템 정보, standard는 테스트 수행 정보). 주소 `domain + /api/ext/retvUiTestRehearsalInfo`, 요청 `{"rhsRehearsalDtlListDTO":{"rhsRehearsalDtlDTO":[{"rehearsal_Id", "exe_Seq", "case_Ord", "chord_Id"}]}}`
-3. 받은 정보 파싱 (응답 형식 정해지면)
-   - 3-1. TestTaskDtlDTO 만들고 저장 → 메인 화면 출력
-4. 업무 수행 (지금은 임시 — 3초 뒤 CMP)
+3. 받은 정보 파싱 — `bcdChordBasDTO`의 chord_Id·chord_Nm·chord_Sbst·chord_Type → 작업 CHORD_ID·CHORD_NM·CHORD_SBST·CHORD_TYPE, `keyValueListDTO`의 `UI_SYSTEM`(시스템) → RESOURCE, DB 업데이트. `UI_SCRIPT` → `playwright/tests/<시스템>/<taskId>.spec.ts` 파일로 저장 (`makePlaywrightScriptFile`)
+   - 3-1. TestTaskDtlDTO **1건** 저장 (ELM_ID = 스크립트 파일 이름). 스크립트의 `test('이름', …)`마다 화면용 동작을 메모리에 만들어 메인 화면에 출력 — **playwright만 저장과 화면이 다르다**
+4. 업무 수행
+   - 4-1. Playwright 설치 확인(없으면 npm 설치 + chromium) → `playwright.config.ts` 확인(없으면 리허설 서버에서 다운로드) → 시스템 project 확인(없으면 추가)
+   - 4-1. 시스템 로그인 확인 — 로그인 여부는 서버 응답 `loginYn`(크롤링과 같은 키, 필수 — 없으면 "서버에서 필수 파라미터가 전달되지 않았습니다" 오류 종료). **로그인 없는 시스템은 스크립트를 `tests/no_auth/`에 저장하고 config의 `No Auth Tests` project로 로그인 없이 바로 실행.** 로그인 필요면 크롤링 없이 크롤링 엔진의 로그인만 사용 — 세션 파일이 없거나 만료면 로그인 창 → `playwright/.auth/<시스템>.json` 저장
+   - 4-2. `node cli.js test <스크립트> --project "<시스템> Tests" --reporter=list` 실행, 수행기록을 StringIO에 쌓으면서 결과 줄을 잘라 테스트별 성공/실패를 메모리에 기록
+   - 4-3. 실패면 작업 ERR·N, DB 동작 ERROR_CLASS `PLAYWRIGHT_TEST_FAIL`·ERROR_MSG 수행기록 전체. 결과 `[["테스트명","Y"],…]` JSON을 ACT_RST_SBST에 저장
+   - 5. (STANDARD만) `/api/ext/updateUiTestRst`(`SystemApiClient.sendStandardRst`)로 결과 보내기 — keyValue `systemId`, `Type`=STANDARD, `State`(CMP/ERR), `TEST_INFO`=`"req_prod_seq,exe_cd,pref_rank,chord_id"`, `rstSbst`=ACT_RST_SBST 문자열
 
 - `MINIMIZE_IND = Y`이면 UI TEST를 HEADLESS로 진행한다.
 - 캡처는 `SAVE_PATH`에 저장한다.
@@ -327,7 +332,7 @@ sequenceDiagram
      - 세션 저장 일시 + expMin(분) ≤ 현재 시각 → 세션 만료 → 로그인해서 크롤러로 세션을 다시 저장
    - 로그인: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:<저장된 expMin, 없으면 20>`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
 5. 크롤링 — `CrawlerEngine.crawl()`
-6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서) → 다 보내면 완료 알림 `sendRstDone` (`/api/ext/updateRstDataByLauncher`, keyValueDTO `systemId`, `Type`=CRAWLING, `State`=CMP)
+6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서) → 다 보내면 완료 알림 `sendRstDone` (`/api/ext/updateCrawlingDone`, keyValueDTO `systemId`, `Type`=CRAWLING, `State`=CMP)
 7. 성공: TEST_RESULT **Y**, TEST_STATUS **CMP**
 8. `startTask()` — 업무가 끝나면 결과와 상관없이 다음 업무로
 
@@ -608,15 +613,15 @@ classDiagram
 | 폴더 | 역할 | 클래스 |
 |---|---|---|
 | `src/main` | 전체 조립 | KtopiaLauncher |
-| `engine` | 런처 기반 — 웹 실행 주소, 설정, 실행 환경, 시스템 서버 연동 | LaunchUrlParser, ProtocolRegistry, SingleInstanceServer, LauncherConfig, LauncherEnvironment, SystemApiClient |
-| `task` | 작업 관리 | ManageTestTaskList, ReservationScheduler, TaskRunner, TaskDtlManager |
+| `engine` | 런처 기반 — 웹 실행 주소, 설정, 실행 환경, 시스템 서버 연동 | LaunchUrlParser, ProtocolRegistry, SingleInstanceServer, LauncherConfig, LauncherEnvironment, PlaywrightInstaller, SystemApiClient |
+| `task` | 작업 관리 | ManageTestTaskList, ReservationScheduler, TaskRunner, TaskDtlManager, TaskDtlDisplay |
 | `task/code` | 코드값 | TaskStatus, TaskType, DtlType, TaskResult |
-| `runner` | 실행기 | UiTestRunner, CrawlingRunner, CrawlingResultSender |
+| `runner` | 실행기 | UiTestRunner, CrawlingRunner, CrawlingResultSender, SystemSessionManager |
 | `ui` | 트레이·공통 | TrayIcon, IconFactory, UiAction |
 | `ui/dialog` | 창 | WorkDialog, ChildDialog, TaskHistoryDialog, TaskListDialog, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog |
 | `dto` | 객체 | TestTaskDTO, TestTaskDtlDTO, TestCommDTO |
 | `database` | DB | DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO |
-| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, FileUtil, PlaywrightUtil |
+| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, KeyValueUtil, FileUtil, PlaywrightUtil |
 | `secure` | 보안 (예정) | — |
 
 클래스별 상세: [doc/spec/](spec/) (소스와 같은 폴더 구조)
@@ -626,10 +631,11 @@ classDiagram
 ## 10. 미정 사항
 | 항목 | 현재 처리 | 필요한 것 |
 |---|---|---|
-| Playwright UI TEST 실행 | 임시 구현 (3초 후 완료) | TS 소스를 받는 API, 실행·결과 기록 방식 |
-| 크롤링 결과 보내기 | json(`/api/ext/updateCrawlingData`)·스크린샷(`/api/ext/uploadCrawlingScreenShots`) 보내기 + 완료 알림(`/api/ext/updateRstDataByLauncher`) 구현 | 실제 서버 테스트, `user` 값 출처 |
+| Playwright UI TEST 실행 | 구현 — `retvUiTestRehearsalInfo`로 스크립트 받기, Node.js로 실행, 결과 `/api/ext/updateUiTestRst`로 보내기 | 실제 서버 테스트, 캡처(SAVE_PATH) |
+| 크롤링 결과 보내기 | json(`/api/ext/updateCrawlingData`)·스크린샷(`/api/ext/uploadCrawlingScreenShots`) 보내기 + 완료 알림(`/api/ext/updateCrawlingDone`) 구현 | 실제 서버 테스트, `user` 값 출처 |
 | 서버 정보 API (`getServerData`) | 런처가 정한 경로·키로 호출 (서버 미구현 → 지금은 ERR) | 서버 API 경로, 요청·응답 형식 확정 |
-| 예약 조회 API · 인증 API | 임시 구현 | 주소, 요청·응답 형식 |
+| 예약 조회 API | 임시 구현 | 주소, 요청·응답 형식 |
+| 인증 API | `/api/ext/ping` 연결 | 실제 서버 테스트 |
 | 버전 확인·업데이트, 라이브러리 설치 | 없음 | 설치 절차 |
 | `chordToken` 저장 컬럼 | CHORD_ID | 확정 |
 | TASK_ID 생성 규칙 | 등록 시각 + 순번 | 확정 |

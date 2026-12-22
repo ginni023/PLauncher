@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from database.TestCommDAO import TestCommDAO
-from runner.CrawlingRunner import CrawlingRunner
+from runner.SystemSessionManager import SystemSessionManager
 from ui.dialog.ChildDialog import ChildDialog
 from ui.UiTheme import UiTheme
 from util.DateUtil import DateUtil
@@ -49,14 +49,14 @@ class SystemEditDialog(ChildDialog):
 
 	@staticmethod
 	def isLoginRequired(oSystem):
-		strLoginYn = MetaValueUtil.findItem(oSystem.getStrMetaValue(), CrawlingRunner.KEY_LOGIN_YN)
-		return StringUtil.equalsIgnoreCase(strLoginYn, CrawlingRunner.LOGIN_YES)
+		strLoginYn = MetaValueUtil.findItem(oSystem.getStrMetaValue(), SystemSessionManager.META_KEY_LOGIN_YN)
+		return StringUtil.equalsIgnoreCase(strLoginYn, SystemSessionManager.LOGIN_YES)
 
 	@staticmethod
 	def getExpMinutes(oSystem):
-		strExpMin = MetaValueUtil.findItem(oSystem.getStrMetaValue(), CrawlingRunner.META_KEY_EXP_MIN)
+		strExpMin = MetaValueUtil.findItem(oSystem.getStrMetaValue(), SystemSessionManager.META_KEY_EXP_MIN)
 		if not StringUtil.isPositiveInteger(strExpMin):
-			strExpMin = CrawlingRunner.DEFAULT_EXP_MIN
+			strExpMin = SystemSessionManager.DEFAULT_EXP_MIN
 		return int(strExpMin)
 
 	def _getInitialExpMin(self):
@@ -131,7 +131,7 @@ class SystemEditDialog(ChildDialog):
 		if not SystemEditDialog.isLoginRequired(oSaved):
 			self.m_oMessageVar.set(SystemEditDialog.MESSAGE_NO_LOGIN)
 			return
-		oSaved.setStrMetaValue(CrawlingRunner.META_VALUE_LOGIN_PREFIX + strExpMin)
+		oSaved.setStrMetaValue(SystemSessionManager.META_VALUE_LOGIN_PREFIX + strExpMin)
 		oSaved.setStrSysRecdChgDt(DateUtil.getNowDateTime())
 		nCount = TestCommDAO.updateTestComm(oSaved)
 		SystemEditDialog.LOGGER.info("system edit : %s expMin %s -> %s (rows %d)", oSaved.getStrMetaKey(),

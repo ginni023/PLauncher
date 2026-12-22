@@ -3,7 +3,7 @@ from tkinter import ttk
 
 import ttkbootstrap as tb
 
-from database.TestTaskDtlDAO import TestTaskDtlDAO
+from task.TaskDtlDisplay import TaskDtlDisplay
 from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
 from task.code.TaskType import TaskType
@@ -55,7 +55,7 @@ class TaskDetailDialog(ChildDialog):
 		self.m_oSummaryVar.set(self._buildSummary())
 		for strItemId in self.m_oTree.get_children():
 			self.m_oTree.delete(strItemId)
-		lstDtls = TestTaskDtlDAO.selectTestTaskDtlList(self.m_oTask.getStrTaskId())
+		lstDtls = TaskDtlDisplay.getDisplayDtls(self.m_oTask.getStrTaskId())
 		nNo = 1
 		for oDtl in lstDtls:
 			arrValues = (nNo, StringUtil.nvl(oDtl.getStrActSbst(), ""), UiTheme.getDtlResultText(oDtl))
@@ -72,10 +72,7 @@ class TaskDetailDialog(ChildDialog):
 		self.refresh()
 
 	def _getTaskName(self):
-		strName = self.m_oTask.getStrChordNm()
-		if StringUtil.isEmpty(strName):
-			strName = self.m_oTask.getStrChordId()
-		return StringUtil.nvl(strName, "")
+		return StringUtil.nvl(self.m_oTask.getStrChordNm(), UiTheme.TASK_NAME_EMPTY)
 
 	def _buildSummary(self):
 		lstItems = []

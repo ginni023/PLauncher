@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 
 from engine.SystemApiClient import SystemApiClient
 from util.FileUtil import FileUtil
@@ -10,7 +11,10 @@ from util.StringUtil import StringUtil
 class PlaywrightUtil:
 
 	LOGGER = logging.getLogger(__name__)
-	TEST_DIR_NAME = "test"
+	TEST_DIR_NAME = "tests"
+	AUTH_DIR_NAME = ".auth"
+	NO_AUTH_DIR_NAME = "no_auth"
+	NO_AUTH_PROJECT_NAME = "No Auth Tests"
 	CONFIG_FILE_NAME = "playwright.config.ts"
 	CONFIG_DOWNLOAD_PATH = "/playwright"
 	SYSTEM_CONFIG_MARKER = "//${SYSTEM_CONFIG}"
@@ -31,6 +35,13 @@ class PlaywrightUtil:
 	INVALID_NAME_CHARS = ("/", "\\", ":")
 	PARENT_DIR = ".."
 	ERROR_INVALID_NAME = "파일·폴더 이름이 올바르지 않습니다 : "
+	SCRIPT_FILE_EXT = ".spec.ts"
+	TEST_NAME_PATTERN = re.compile(r"^[ \t]*test(?:\.only)?\(\s*(['\"`])((?:\\.|(?!\1).)*)\1", re.MULTILINE)
+	ESCAPE_PATTERN = re.compile(r"\\(.)")
+	RESULT_LINE_PATTERN = re.compile(r"^\s*(ok|x|✓|✘)\s+\d+\s+(.*)$")
+	RESULT_SUFFIX_PATTERN = re.compile(r"(\s+\((?:retry #\d+|\d+(?:\.\d+)?m?s)\))+$")
+	RESULT_PASSED_MARKS = ("ok", "✓")
+	TITLE_SEPARATOR = " › "
 
 	def __init__(self):
 		raise TypeError("PlaywrightUtil cannot be instantiated")
@@ -39,6 +50,10 @@ class PlaywrightUtil:
 	def getTestDir(strSystemId):
 		PlaywrightUtil.checkName(strSystemId)
 		return os.path.join(PathUtil.getPlaywrightDir(), PlaywrightUtil.TEST_DIR_NAME, strSystemId)
+
+	@staticmethod
+	def getAuthDir():
+		return os.path.join(PathUtil.getPlaywrightDir(), PlaywrightUtil.AUTH_DIR_NAME)
 
 	@staticmethod
 	def getConfigPath():
@@ -104,7 +119,23 @@ class PlaywrightUtil:
 
 	@staticmethod
 	def getSystemConfigName(strSystemId):
-		return "'" + strSystemId + PlaywrightUtil.SYSTEM_NAME_SUFFIX + "'"
+		return "'" + PlaywrightUtil.getProjectName(strSystemId) + "'"
+
+	@staticmethod
+	def getScriptDirName(strSystemId, bLoginRequired):
+		if bLoginRequired:
+			return strSystemId
+		return PlaywrightUtil.NO_AUTH_DIR_NAME
+
+	@staticmethod
+	def getRunProjectName(strSystemId, bLoginRequired):
+		if bLoginRequired:
+			return PlaywrightUtil.getProjectName(strSystemId)
+		return PlaywrightUtil.NO_AUTH_PROJECT_NAME
+
+	@staticmethod
+	def getProjectName(strSystemId):
+		return strSystemId + PlaywrightUtil.SYSTEM_NAME_SUFFIX
 
 	@staticmethod
 	def editPlaywrightConfigScript(strScriptContent, oComm):
@@ -132,3 +163,30 @@ class PlaywrightUtil:
 		for strChar in PlaywrightUtil.INVALID_NAME_CHARS:
 			if strChar in strName:
 				raise ValueError(PlaywrightUtil.ERROR_INVALID_NAME + strName)
+
+	@staticmethod
+	def getScriptFileName(strTaskId):
+		return strTaskId + PlaywrightUtil.SCRIPT_FILE_EXT
+
+	@staticmethod
+	def getTestNames(strScript):
+		lstNames = []
+		if StringUtil.isEmpty(strScript):
+			return lstNames
+		for oMatch in PlaywrightUtil.TEST_NAME_PATTERN.finditer(strScript):
+			strName = PlaywrightUtil.ESCAPE_PATTERN.sub(r"\1", oMatch.group(2))
+			lstNames.append(strName)
+		return lstNames
+
+	@staticmethod
+	def parseResultLine(strLine):
+		oMatch = PlaywrightUtil.RESULT_LINE_PATTERN.match(strLine)
+		if oMatch is None:
+			return None
+		strRest = PlaywrightUtil.RESULT_SUFFIX_PATTERN.sub("", oMatch.group(2).rstrip())
+		nSeparatorPos = strRest.rfind(PlaywrightUtil.TITLE_SEPARATOR)
+		if nSeparatorPos < 0:
+			return None
+		strName = strRest[nSeparatorPos + len(PlaywrightUtil.TITLE_SEPARATOR):]
+		bPassed = oMatch.group(1) in PlaywrightUtil.RESULT_PASSED_MARKS
+		return (strName, bPassed)
