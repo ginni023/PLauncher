@@ -310,7 +310,7 @@ sequenceDiagram
    - 4-1. 시스템 로그인 확인 — 로그인 여부는 서버 응답 `loginYn`(크롤링과 같은 키, 필수 — 없으면 "서버에서 필수 파라미터가 전달되지 않았습니다" 오류 종료). **로그인 없는 시스템은 스크립트를 `tests/no_auth/`에 저장하고 config의 `No Auth Tests` project로 로그인 없이 바로 실행.** 로그인 필요면 크롤링 없이 크롤링 엔진의 로그인만 사용 — 세션 파일이 없거나 만료면 로그인 창 → `playwright/.auth/<시스템>.json` 저장
    - 4-2. `node cli.js test <스크립트> --project "<시스템> Tests" --reporter=list` 실행, 수행기록을 StringIO에 쌓으면서 결과 줄을 잘라 테스트별 성공/실패를 메모리에 기록
    - 4-3. 실패면 작업 ERR·N, DB 동작 ERROR_CLASS `PLAYWRIGHT_TEST_FAIL`·ERROR_MSG 수행기록 전체. 결과 `[["테스트명","Y"],…]` JSON을 ACT_RST_SBST에 저장
-   - 5. (STANDARD만) `/api/ext/updateUiTestRst`(`SystemApiClient.sendStandardRst`)로 결과 보내기 — keyValue `systemId`, `Type`=STANDARD, `State`(CMP/ERR), `TEST_INFO`=`"req_prod_seq,exe_cd,pref_rank,chord_id"`, `rstSbst`=ACT_RST_SBST 문자열
+   - 5. (STANDARD만) `/api/ext/updateUiTestRst`(`SystemApiClient.sendStandardRst`)로 결과 보내기 — `rhsRehearsalDtlListDTO` 1줄(`rehearsal_Id`, `exe_Seq`, `case_Ord`, `chord_Id`) + keyValue `SYSTEM_ID`, `TYPE`=STANDARD, `TEST_RESULT`(성공 Y / 실패 N), `RST_SBST`=ACT_RST_SBST 문자열
 
 - `MINIMIZE_IND = Y`이면 UI TEST를 HEADLESS로 진행한다.
 - 캡처는 `SAVE_PATH`에 저장한다.
@@ -331,8 +331,8 @@ sequenceDiagram
      - 세션 저장 일시 + expMin(분) > 현재 시각 → 세션이 아직 유효 → **로그인 생략**, 저장된 세션으로 크롤링
      - 세션 저장 일시 + expMin(분) ≤ 현재 시각 → 세션 만료 → 로그인해서 크롤러로 세션을 다시 저장
    - 로그인: `CrawlerEngine.login()` + 런처의 **로그인 안내** 창. [확인] → 로그인 완료. 세션 json이 저장되면 시스템 정보 저장 — META_VALUE `loginYn:Y,expMin:<저장된 expMin, 없으면 20>`, VALUE_DESC `sessionSaveDt:<세션 저장 일시>`
-5. 크롤링 — `CrawlerEngine.crawl()`
-6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서) → 다 보내면 완료 알림 `sendRstDone` (`/api/ext/updateCrawlingDone`, keyValueDTO `systemId`, `Type`=CRAWLING, `State`=CMP)
+5. 크롤링 — 먼저 이 시스템의 결과 폴더를 지우고(`CrawlerEngine.clear_results`, 지난 결과에 이어서 하지 않음) `CrawlerEngine.crawl()`
+6. 결과 보내기 — 결과 json `sendCrawlingRslt` (`CrawlingResultSender`, API 연동 최대 용량을 넘으면 나눠서 보냄) → 스크린샷 파일 `uploadMultiFiles` (`/api/ext/uploadCrawlingScreenShots`, multipart, 같은 규칙으로 나눠서) → 다 보내면 완료 알림 `sendRstDone` (`/api/ext/updateCrawlingDone`, keyValueDTO `SYSTEM_ID`, `TYPE`=CRAWLING, `STATE`=CMP)
 7. 성공: TEST_RESULT **Y**, TEST_STATUS **CMP**
 8. `startTask()` — 업무가 끝나면 결과와 상관없이 다음 업무로
 
@@ -619,9 +619,9 @@ classDiagram
 | `runner` | 실행기 | UiTestRunner, CrawlingRunner, CrawlingResultSender, SystemSessionManager |
 | `ui` | 트레이·공통 | TrayIcon, IconFactory, UiAction |
 | `ui/dialog` | 창 | WorkDialog, ChildDialog, TaskHistoryDialog, TaskListDialog, SystemListDialog, SystemEditDialog, ReservationListDialog, ErrorDialog, ConfigDialog, LoginGuideDialog |
-| `dto` | 객체 | TestTaskDTO, TestTaskDtlDTO, TestCommDTO |
+| `dto` | 객체 | TestTaskDTO, TestTaskDtlDTO, TestCommDTO, KeyValueDTO, KeyValueListDTO, RhsRehearsalDtlDTO, RhsRehearsalDtlListDTO |
 | `database` | DB | DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO |
-| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, KeyValueUtil, FileUtil, PlaywrightUtil |
+| `util` | 공통 | Util, PathUtil, StringUtil, DateUtil, LogUtil, PropertiesUtil, MetaValueUtil, FileUtil, PlaywrightUtil |
 | `secure` | 보안 (예정) | — |
 
 클래스별 상세: [doc/spec/](spec/) (소스와 같은 폴더 구조)

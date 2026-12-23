@@ -160,3 +160,5 @@ class KtopiaLauncher:
 			if self.m_oWorkDialog.getDisplayedTask() is oTask:
 				self.m_oWorkDialog.refreshDisplayedTask()
 		self.m_oWorkDialog.refreshActiveDialog()
+		if strEventType == ManageTestTaskList.EVENT_FINISHED and StringUtil.equalsIgnoreCase(strStatus, TaskStatus.CMP):
+			self.m_oWorkDialog.showCompleteAlert()

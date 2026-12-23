@@ -26,6 +26,7 @@
 |---|---|
 | `init()` | 런처 시작 시 한 번 (아래 init 순서). 결과는 로그(`init 1`~`init 6`)와 상태 표시에 남김 — 문제 없으면 "초기화 완료", 있으면 "초기화 완료 (Node.js 없음, …)" 주황 점 |
 | `showWindow() / hideWindow()` | 보이기(열린 자식이 있으면 그 창을 앞으로) / 숨기기 |
+| `showCompleteAlert()` | 창을 앞으로 띄운 뒤 "완료했습니다." 알림 창(`MESSAGE_TASK_COMPLETE`) — 작업이 CMP로 끝났을 때 [KtopiaLauncher](../../KtopiaLauncher.md)가 부름 |
 | `setStatusMessage(strMessage, strStatus=None)` | 상태 메시지 표시. strStatus(작업 상태 코드)에 따라 점 색이 바뀜 (없으면 회색) |
 | `displayTask(oTask) / refreshDisplayedTask()` | 작업 표시 / 다시 읽기 |
 | `refreshActiveDialog()` | 열린 자식 Dialog 갱신 |

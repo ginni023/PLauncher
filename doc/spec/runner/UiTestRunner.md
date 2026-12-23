@@ -10,7 +10,7 @@
 |---|---|
 | 1 | TEST_STATUS = **WRK** — `ManageTestTaskList.startTask()`가 실행 전에 저장 |
 | 2 | `getTestInfoData()`: TASK_ADR을 `parseParams`로 읽어(값 디코딩) `SystemApiClient.getTestInfoData(domain, rehearsalId, exeSeq, caseOrd, chordId)` → `POST {domain}/api/ext/retvUiTestRehearsalInfo`. 응답 문자열은 멤버변수 `m_strTestInfo`에 보관. rehearsalId가 없는 예전 주소(reqProdSeq 형식)는 요청하지 않음 |
-| 3 | `_applyTestInfo()`: 응답을 JSON 파싱(객체가 아니면 ValueError). `bcdChordBasDTO`(객체, 리스트면 첫 번째)의 `chord_Id`·`chord_Nm`·`chord_Sbst`·`chord_Type`을 작업의 CHORD_ID·CHORD_NM·CHORD_SBST·CHORD_TYPE에 (키가 없으면 기존 값 유지, `bcdChordBasDTO`가 없으면 경고 로그만). `keyValueListDTO`([KeyValueUtil](../util/KeyValueUtil.md))의 `UI_SYSTEM` 값(시스템 아이디, 없으면 ValueError)은 RESOURCE에. `TestTaskDAO.updateTestTaskChord`로 DB 저장 + 화면 갱신 |
+| 3 | `_applyTestInfo()`: 응답을 JSON 파싱(객체가 아니면 ValueError). `bcdChordBasDTO`(객체, 리스트면 첫 번째)의 `chord_Id`·`chord_Nm`·`chord_Sbst`·`chord_Type`을 작업의 CHORD_ID·CHORD_NM·CHORD_SBST·CHORD_TYPE에 (키가 없으면 기존 값 유지, `bcdChordBasDTO`가 없으면 경고 로그만). `keyValueListDTO`([KeyValueListDTO](../dto/KeyValueListDTO.md)`.fromMap`, 멤버변수 `m_oTestInfoList`, 값은 `_getTestInfoValue(key)`)의 `UI_SYSTEM` 값(시스템 아이디, 없으면 ValueError)은 RESOURCE에. `TestTaskDAO.updateTestTaskChord`로 DB 저장 + 화면 갱신 |
 | 3 | `_saveScriptFile()`: `UI_SCRIPT` 값(없으면 ValueError). 먼저 `_loadSystemInfo()`로 로그인 여부를 정함 — **서버 응답 keyValue `loginYn`(크롤링과 같은 키, Y/N)** — Y면 로그인. **없으면 ValueError `서버에서 필수 파라미터가 전달되지 않았습니다 : loginYn`** → 작업 ERR, ERR_MSG에 그 문구. 로그인 필요면 `playwright/tests/<시스템>/`, **로그인 없음이면 `playwright/tests/no_auth/`**에 `<taskId>.spec.ts` 저장 (`PlaywrightUtil.getScriptDirName`) |
 | 3 | 스크립트 파일이 없으면(rehearsalId 없는 예전 주소) ValueError |
 | 3-1 | `_createTestDtl()`: TEST_TASK_DTL **1건** 만들기·저장 — ELM_ID = 스크립트 파일 이름 `<taskId>.spec.ts` ([TaskDtlManager](../task/TaskDtlManager.md)) |
@@ -22,7 +22,7 @@
 | 4-2 | `_runPlaywright()`: `node <PLAYWRIGHT_PATH>/node_modules/@playwright/test/cli.js test tests/<시스템 또는 no_auth>/<taskId>.spec.ts --project "<시스템> Tests 또는 No Auth Tests" --reporter=list` (MINIMIZE_IND가 Y가 아니면 `--headed`, `FORCE_COLOR=0`, 작업 폴더 `playwright/`). 출력 한 줄씩 수행기록(`m_oRunLog`, StringIO)에 쌓으면서 `PlaywrightUtil.parseResultLine`으로 `ok`/`x` 결과 줄을 잘라 화면용 동작에 성공(CMP·Y)/실패(ERR·N) 기록, 다음 테스트 WRK, 화면 갱신. 중지면 감시 스레드가 `taskkill /T /F`로 프로세스 트리 종료 |
 | 4-3 | `_applyPlaywrightResult(nExitCode)`: 실패·결과 없음이 없고 exit 0이면 작업 CMP·Y. 아니면 작업 ERR·N(ERR_MSG `Playwright 테스트 실패 : 실패 n건, 결과 없음 n건 / 전체 n건 (exit n)`), DB 동작 ERROR_CLASS = `PLAYWRIGHT_TEST_FAIL`, ERROR_MSG = **수행기록 전체** |
 | 끝 | `_finishTestDtl()`: DB 동작 ACT_RST_SBST = 화면용 동작 결과 JSON `[["테스트명","Y"],["테스트명","N"]]` (결과 없으면 `""`), 상태·결과 저장 → 화면용 목록 지움(이후 화면은 ACT_RST_SBST로 펼쳐 보여줌). 예외면 ERROR_CLASS = 예외 클래스 이름, ERROR_MSG = 메시지 + 수행기록 |
-| 5 | `_sendResult()`: Playwright가 실행돼 결과가 나왔을 때만(중지·실행 전 오류는 안 보냄) `_finishTestDtl()` 다음에. **TASK_TYPE STANDARD만** `SystemApiClient.sendStandardRst(domain, RESOURCE, "STANDARD", 작업 상태(CMP/ERR), ACT_RST_SBST, buildTestInfo())` → `POST {domain}/api/ext/updateUiTestRst` 본문 keyValueDTO `systemId`, `Type`=`STANDARD`, `State`, `rstSbst`=`[["테스트명","Y"],…]` 문자열, `TEST_INFO`=`"REQ_PROD_SEQ,EXE_CD,PREF_RANK,CHORD_ID"` (예: `R1,1,2,C1`, 빈 값은 빈 칸). 보내기 실패는 예외 → 작업 ERR |
+| 5 | `_sendResult()`: Playwright가 실행돼 결과가 나왔을 때만(중지·실행 전 오류는 안 보냄) `_finishTestDtl()` 다음에. **TASK_TYPE STANDARD만** `SystemApiClient.sendStandardRst(domain, RESOURCE, "STANDARD", 작업 결과(Y/N), ACT_RST_SBST, buildRehearsalDtlList())` → `POST {domain}/api/ext/updateUiTestRst` 본문 `rhsRehearsalDtlListDTO` 1줄(`rehearsal_Id`=REQ_PROD_SEQ, `exe_Seq`=EXE_CD, `case_Ord`=PREF_RANK, `chord_Id`=CHORD_ID, 빈 값은 빈 문자열) + keyValueDTO `SYSTEM_ID`, `TYPE`=`STANDARD`, `TEST_RESULT`(TEST_RESULT가 Y면 Y, 아니면 N), `RST_SBST`=`[["테스트명","Y"],…]` 문자열. 보내기 실패는 예외 → 작업 ERR |
 
 서버 API 통신 실패(연결 안 됨, HTTP 오류)는 예외 → `ManageTestTaskList._runTask`에서 작업 ERR·N.
 
@@ -48,7 +48,7 @@
 | `buildResultJson()` | `[[테스트명, 결과], …]` JSON 문자열 |
 | `_applyPlaywrightResult(nExitCode) / _setDtlError(strErrorClass, strErrorMsg)` | 작업 결과 / DB 동작 오류 기록 |
 | `_sendResult()` | 5단계 — 결과 보내기 (STANDARD만) |
-| `buildTestInfo()` | 작업의 REQ_PROD_SEQ(rehearsalId)·EXE_CD(exeSeq)·PREF_RANK(caseOrd)·CHORD_ID를 `,`로 이음 |
+| `buildRehearsalDtlList()` | 작업의 REQ_PROD_SEQ(rehearsal_Id)·EXE_CD(exe_Seq)·PREF_RANK(case_Ord)·CHORD_ID(chord_Id)로 `RhsRehearsalDtlListDTO`(1줄)를 만들어 돌려줌 |
 
 ## 참고
 

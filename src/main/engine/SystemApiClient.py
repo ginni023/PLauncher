@@ -7,6 +7,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
+from dto.KeyValueListDTO import KeyValueListDTO
+from dto.RhsRehearsalDtlListDTO import RhsRehearsalDtlListDTO
 from util.LogUtil import LogUtil
 from util.StringUtil import StringUtil
 
@@ -47,25 +49,22 @@ class SystemApiClient:
 	CONTENT_TYPE_JSON = "application/json; charset=utf-8"
 	METHOD_POST = "POST"
 	ENCODING = "utf-8"
-	REQUEST_SYSTEM_ID = "systemId"
+	REQUEST_SYSTEM_ID = "SYSTEM_ID"
 	REQUEST_TYPE = "TYPE"
-	REQUEST_FIRST_YN = "firstYn"
-	REQUEST_DONE_TYPE = "Type"
-	REQUEST_DONE_STATE = "State"
-	REQUEST_RST_SBST = "rstSbst"
-	REQUEST_TEST_INFO = "TEST_INFO"
-	REQUEST_REHEARSAL_DTL_LIST = "rhsRehearsalDtlListDTO"
-	REQUEST_REHEARSAL_DTL = "rhsRehearsalDtlDTO"
-	REQUEST_REHEARSAL_ID = "rehearsal_Id"
-	REQUEST_EXE_SEQ = "exe_Seq"
-	REQUEST_CASE_ORD = "case_Ord"
-	REQUEST_CHORD_ID = "chord_Id"
-	REQUEST_KEY_VALUE_LIST = "keyValueListDTO"
-	REQUEST_KEY_VALUE = "keyValueDTO"
-	REQUEST_KEY = "key"
-	REQUEST_VALUE = "value"
+	REQUEST_FIRST_YN = "FIRST_YN"
+	REQUEST_DONE_TYPE = "TYPE"
+	REQUEST_DONE_STATE = "STATE"
+	REQUEST_RST_SBST = "RST_SBST"
+	REQUEST_TEST_RESULT = "TEST_RESULT"
 	URL_SEPARATOR = "/"
 	ERROR_NO_DOMAIN = "서버 주소(domain)가 없습니다."
+	ERROR_RESULT_FAIL = "{0} 통신 중 에러 발생 : {1}"
+	ERROR_RESULT_NO_DESC = "서버 처리 실패 [{0}]"
+	RESPONSE_RESULT_DTO = "resultDTO"
+	RESPONSE_RESULT_CD = "resultCd"
+	RESPONSE_ERROR_CD = "errorCd"
+	RESPONSE_DTL_DESC = "dtlDesc"
+	RESULT_CD_FAIL = "N"
 
 	s_strAuthToken = ""
 
@@ -112,9 +111,8 @@ class SystemApiClient:
 	@staticmethod
 	def ping(strDomain, strToken):
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.PING_PATH)
-		lstKeyValues = []
-		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
-		strBody = json.dumps(mapRequest, ensure_ascii=False)
+		oKeyValueList = KeyValueListDTO()
+		strBody = json.dumps(oKeyValueList.toMap(), ensure_ascii=False)
 		byBody = strBody.encode(SystemApiClient.ENCODING)
 		oRequest = urllib.request.Request(strUrl, data=byBody, method=SystemApiClient.METHOD_POST)
 		oRequest.add_header(SystemApiClient.HEADER_CONTENT_TYPE, SystemApiClient.CONTENT_TYPE_JSON)
@@ -128,29 +126,19 @@ class SystemApiClient:
 		SystemApiClient.LOGGER.info("getServerData domain : [%s] systemId : [%s] type : [%s]", strDomain, strSystemId,
 									strType)
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SERVER_DATA_PATH)
-		lstKeyValues = []
-		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
-		lstKeyValues.append((SystemApiClient.REQUEST_TYPE, strType))
-		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
-		return SystemApiClient.postJson(strUrl, mapRequest)
+		oKeyValueList = KeyValueListDTO()
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_SYSTEM_ID, strSystemId)
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_TYPE, strType)
+		return SystemApiClient.postJson(strUrl, oKeyValueList.toMap())
 
 	@staticmethod
 	def getTestInfoData(strDomain, strRehearsalId, strExeSeq, strCaseOrd, strChordId):
 		SystemApiClient.LOGGER.info("getTestInfoData domain : [%s] rehearsalId : [%s] exeSeq : [%s] caseOrd : [%s] chordId : [%s]",
 									strDomain, strRehearsalId, strExeSeq, strCaseOrd, strChordId)
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.TEST_INFO_PATH)
-		mapDtl = {}
-		mapDtl[SystemApiClient.REQUEST_REHEARSAL_ID] = strRehearsalId
-		mapDtl[SystemApiClient.REQUEST_EXE_SEQ] = strExeSeq
-		mapDtl[SystemApiClient.REQUEST_CASE_ORD] = strCaseOrd
-		mapDtl[SystemApiClient.REQUEST_CHORD_ID] = strChordId
-		lstDtl = []
-		lstDtl.append(mapDtl)
-		mapDtlList = {}
-		mapDtlList[SystemApiClient.REQUEST_REHEARSAL_DTL] = lstDtl
-		mapRequest = {}
-		mapRequest[SystemApiClient.REQUEST_REHEARSAL_DTL_LIST] = mapDtlList
-		return SystemApiClient.postJson(strUrl, mapRequest)
+		oRehearsalDtlList = RhsRehearsalDtlListDTO()
+		oRehearsalDtlList.addRehearsalDtl(strRehearsalId, strExeSeq, strCaseOrd, strChordId)
+		return SystemApiClient.postJson(strUrl, oRehearsalDtlList.toMap())
 
 	@staticmethod
 	def downloadFile(strDomain, strPath, strName):
@@ -173,54 +161,39 @@ class SystemApiClient:
 		return byResponse
 
 	@staticmethod
-	def sendCrawlingRslt(strDomain, lstKeyValues):
-		SystemApiClient.LOGGER.info("sendCrawlingRslt domain : [%s] items : %d", strDomain, len(lstKeyValues))
+	def sendCrawlingRslt(strDomain, oKeyValueList):
+		SystemApiClient.LOGGER.info("sendCrawlingRslt domain : [%s] items : %d", strDomain,
+									len(oKeyValueList.getLstKeyValue()))
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_CRAWLING_RSLT_PATH)
-		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
-		return SystemApiClient.postJson(strUrl, mapRequest, SystemApiClient.SEND_TIMEOUT_SECONDS)
+		return SystemApiClient.postJson(strUrl, oKeyValueList.toMap(), SystemApiClient.SEND_TIMEOUT_SECONDS)
 
 	@staticmethod
 	def sendRstDone(strDomain, strSystemId, strType, strState):
 		SystemApiClient.LOGGER.info("sendRstDone domain : [%s] systemId : [%s] type : [%s] state : [%s]", strDomain,
 									strSystemId, strType, strState)
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_RST_DONE_PATH)
-		lstKeyValues = []
-		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
-		lstKeyValues.append((SystemApiClient.REQUEST_DONE_TYPE, strType))
-		lstKeyValues.append((SystemApiClient.REQUEST_DONE_STATE, strState))
-		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
-		return SystemApiClient.postJson(strUrl, mapRequest)
+		oKeyValueList = KeyValueListDTO()
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_SYSTEM_ID, strSystemId)
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_DONE_TYPE, strType)
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_DONE_STATE, strState)
+		return SystemApiClient.postJson(strUrl, oKeyValueList.toMap())
 
 	@staticmethod
-	def sendStandardRst(strDomain, strSystemId, strType, strState, strRstSbst, strTestInfo):
-		SystemApiClient.LOGGER.info("sendStandardRst domain : [%s] systemId : [%s] type : [%s] state : [%s] rstSbst : [%s] "
-									"testInfo : [%s]", strDomain, strSystemId, strType, strState, strRstSbst, strTestInfo)
+	def sendStandardRst(strDomain, strSystemId, strType, strTestResult, strRstSbst, oRehearsalDtlList):
+		SystemApiClient.LOGGER.info("sendStandardRst domain : [%s] systemId : [%s] type : [%s] testResult : [%s] "
+									"rstSbst : [%s]", strDomain, strSystemId, strType, strTestResult, strRstSbst)
 		if StringUtil.isEmpty(SystemApiClient.SEND_STANDARD_RST_PATH):
 			SystemApiClient.LOGGER.warning("sendStandardRst skipped, api path not set")
 			return ""
 		strUrl = SystemApiClient.buildUrl(strDomain, SystemApiClient.SEND_STANDARD_RST_PATH)
-		lstKeyValues = []
-		lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
-		lstKeyValues.append((SystemApiClient.REQUEST_DONE_TYPE, strType))
-		lstKeyValues.append((SystemApiClient.REQUEST_DONE_STATE, strState))
-		lstKeyValues.append((SystemApiClient.REQUEST_RST_SBST, strRstSbst))
-		lstKeyValues.append((SystemApiClient.REQUEST_TEST_INFO, strTestInfo))
-		mapRequest = SystemApiClient.buildKeyValueRequest(lstKeyValues)
-		return SystemApiClient.postJson(strUrl, mapRequest)
-
-	@staticmethod
-	def buildKeyValueRequest(lstKeyValues):
-		lstKeyValueDto = []
-		for tKeyValue in lstKeyValues:
-			mapKeyValue = {}
-			mapKeyValue[SystemApiClient.REQUEST_KEY] = tKeyValue[0]
-			mapKeyValue[SystemApiClient.REQUEST_VALUE] = tKeyValue[1]
-			lstKeyValueDto.append(mapKeyValue)
-		mapKeyValueList = {}
-		mapKeyValueList[SystemApiClient.REQUEST_KEY_VALUE] = lstKeyValueDto
-		mapRequest = {}
-		mapRequest[SystemApiClient.REQUEST_KEY_VALUE_LIST] = mapKeyValueList
-		return mapRequest
+		oKeyValueList = KeyValueListDTO()
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_SYSTEM_ID, strSystemId)
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_DONE_TYPE, strType)
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_TEST_RESULT, strTestResult)
+		oKeyValueList.addKeyValue(SystemApiClient.REQUEST_RST_SBST, strRstSbst)
+		mapBody = oRehearsalDtlList.toMap()
+		mapBody.update(oKeyValueList.toMap())
+		return SystemApiClient.postJson(strUrl, mapBody)
 
 	@staticmethod
 	def buildUrl(strDomain, strPath):
@@ -312,4 +285,27 @@ class SystemApiClient:
 			raise
 		strResponse = byResponse.decode(SystemApiClient.ENCODING)
 		SystemApiClient.LOGGER.info("api response : %s %s", strUrl, strResponse)
+		SystemApiClient.checkResult(strUrl, strResponse)
 		return strResponse
+
+	@staticmethod
+	def checkResult(strUrl, strResponse):
+		try:
+			oData = json.loads(strResponse)
+		except ValueError:
+			return
+		if not isinstance(oData, dict):
+			return
+		oResult = oData.get(SystemApiClient.RESPONSE_RESULT_DTO)
+		if not isinstance(oResult, dict):
+			return
+		strResultCd = StringUtil.nvl(oResult.get(SystemApiClient.RESPONSE_RESULT_CD), "")
+		if not StringUtil.equalsIgnoreCase(strResultCd, SystemApiClient.RESULT_CD_FAIL):
+			return
+		strErrorCd = StringUtil.nvl(oResult.get(SystemApiClient.RESPONSE_ERROR_CD), "")
+		strDtlDesc = StringUtil.nvl(oResult.get(SystemApiClient.RESPONSE_DTL_DESC), "")
+		SystemApiClient.LOGGER.error("api result fail : %s %s %s", strUrl, strErrorCd, strDtlDesc)
+		if StringUtil.isEmpty(strDtlDesc):
+			strDtlDesc = SystemApiClient.ERROR_RESULT_NO_DESC.format(strErrorCd)
+		oParsedUrl = urllib.parse.urlparse(strUrl)
+		raise ValueError(SystemApiClient.ERROR_RESULT_FAIL.format(oParsedUrl.path, strDtlDesc))

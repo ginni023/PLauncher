@@ -11,7 +11,7 @@
 | `site-map.json`, `smoke-prompt.md`, `inputs.json` (루트 파일) | 결과 폴더 (없는 파일은 경고 로그 후 건너뜀) |
 | View json (`*.json`, 파일명 순) | 결과 폴더 `/states` |
 
-**요청 형식** — `SystemApiClient.sendCrawlingRslt()` (`/api/ext/updateCrawlingData`): `keyValueListDTO.keyValueDTO`에 `[{key: 파일명, value: 파일 내용 전체}]`. 매 요청 맨 앞에 **항상 `{key: "systemId", value: systemId}`, `{key: "TYPE", value: 작업 타입(예: CRAWLING)}`, `{key: "firstYn", value: Y/N}`**을 넣는다 (**확정**). 루트 파일은 1번째 요청에만.
+**요청 형식** — `SystemApiClient.sendCrawlingRslt()` (`/api/ext/updateCrawlingData`): `keyValueListDTO.keyValueDTO`에 `[{key: 파일명, value: 파일 내용 전체}]`. 매 요청 맨 앞에 **항상 `{key: "SYSTEM_ID", value: systemId}`, `{key: "TYPE", value: 작업 타입(예: CRAWLING)}`, `{key: "FIRST_YN", value: Y/N}`**을 넣는다 (**확정**). 루트 파일은 1번째 요청에만.
 
 ## 2. 스크린샷 파일 보내기 (`sendScreenshots`)
 
@@ -21,7 +21,7 @@
 
 **요청 형식** — `SystemApiClient.uploadMultiFiles(lstFiles, domain, user, systemId)` (`/api/ext/uploadCrawlingScreenShots`): `multipart/form-data`, 파일 필드 이름 `files`(여러 개), 각 파일의 filename은 **경로 없이 파일 이름만**, Content-Type은 확장자로(`image/png`). 주요 값은 헤더로: `X-SystemId` = systemId, `X-Token` = config.properties `API_TOKEN`, `X-User-Agent` = `Launcher`, `X-First-Yn` = Y/N (+ 공통 헤더 `Authorization: Bearer`, `User-Agent: Launcher`). `user`는 인자로만 받고 아직 보내지 않음 (런처에 사용자 정보 없음 — 지금 `""`). **확정:** 공통 값은 요청 헤더(`X-`)에만, 파일마다 다른 정보(파일 이름 `filename`, `Content-Type`)는 각 파일 조각(part)의 헤더에 담는다 — keyValueDTO 조각은 넣지 않음.
 
-## 첫 전송 표시 (`firstYn` · `X-First-Yn`)
+## 첫 전송 표시 (`FIRST_YN` · `X-First-Yn`)
 
 서버가 **첫 요청을 받을 때만 그 시스템의 과거 결과를 지우도록** 매 요청에 첫 전송 여부를 넣는다. json·스크린샷 **API마다 각각** 1번째 요청만 `Y`, 2번째부터 `N` (`getFirstYn(nSendNo)`). 나눠 보내지 않으면 요청 1번이 곧 `Y`.
 
@@ -48,6 +48,7 @@
 | `buildBatches(strResultDir, nMaxBytes) [static]` | json 요청별 파일 경로 목록 (1번째에 루트 파일 추가) |
 | `buildScreenshotBatches(strResultDir, nMaxBytes) [static]` | 스크린샷 요청별 파일 경로 목록 (file[]) |
 | `splitBySize(lstPaths, nMaxBytes, strDir) [static]` | 크기 기준 나누기 (위 규칙) |
-| `getRootFiles / getFilesByExtension / getTotalSize / readKeyValues [static]` | 파일 찾기 · 크기 합 · (파일명, 내용) 읽기 (`FileUtil.readFileToString`) |
+| `getRootFiles / getFilesByExtension / getTotalSize [static]` | 파일 찾기 · 크기 합 |
+| `addFileKeyValues(oKeyValueList, lstPaths) [static]` | 파일마다 (파일명, 내용)을 [KeyValueListDTO](../dto/KeyValueListDTO.md)에 추가 (`FileUtil.readFileToString`) |
 
 소스: [src/main/runner/CrawlingResultSender.py](../../../src/main/runner/CrawlingResultSender.py)

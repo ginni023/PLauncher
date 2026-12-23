@@ -27,6 +27,7 @@ class WorkDialog(tb.Window):
 
 	LOGGER = logging.getLogger(__name__)
 	TITLE = "K-TOPIA Launcher"
+	MESSAGE_TASK_COMPLETE = "완료했습니다."
 	WIDTH = 640
 	HEIGHT = 480
 	PADDING = 12
@@ -118,6 +119,10 @@ class WorkDialog(tb.Window):
 	def report_callback_exception(self, oExceptionType, oException, oTraceback):
 		WorkDialog.LOGGER.error("ui error", exc_info=(oExceptionType, oException, oTraceback))
 		messagebox.showerror(WorkDialog.TITLE, str(oException), parent=self)
+
+	def showCompleteAlert(self):
+		self.showWindow()
+		messagebox.showinfo(WorkDialog.TITLE, WorkDialog.MESSAGE_TASK_COMPLETE, parent=self)
 
 	def showWindow(self):
 		self.deiconify()

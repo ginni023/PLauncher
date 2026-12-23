@@ -57,9 +57,9 @@ PLauncher/                         # 프로젝트 폴더 (D:\PLauncher, 가칭 �
 │  │  ├─ IconFactory.py            #   창·트레이 아이콘
 │  │  ├─ UiAction.py               #   UI 요청 종류
 │  │  └─ UiTheme.py                #   테마·글꼴·상태 색 규칙
-│  ├─ dto/                         # 객체: TestTaskDTO, TestTaskDtlDTO, TestCommDTO
+│  ├─ dto/                         # 객체: TestTaskDTO, TestTaskDtlDTO, TestCommDTO, KeyValueDTO·KeyValueListDTO·RhsRehearsalDtlDTO·RhsRehearsalDtlListDTO(외부 API)
 │  ├─ database/                    # DB: DatabaseUtil, TestTaskDAO, TestTaskDtlDAO, TestCommDAO
-│  ├─ util/                        # 공통: Util(makeTaskId), PathUtil, StringUtil, DateUtil, MetaValueUtil, KeyValueUtil, FileUtil, LogUtil, PropertiesUtil, PlaywrightUtil
+│  ├─ util/                        # 공통: Util(makeTaskId), PathUtil, StringUtil, DateUtil, MetaValueUtil, FileUtil, LogUtil, PropertiesUtil, PlaywrightUtil
 │  └─ secure/                      # 보안 (비어 있음 — 인증·암호화가 생기면 사용)
 ├─ lib/                           # 설치용 Python 패키지 원본(whl) — 실행 중에 읽지 않음, 배포 폴더에 넣지 않음
 │  ├─ crawling-0.1.0-py3-none-any.whl          # 크롤러 (D:\pefer\crawling-py 에서 빌드)
@@ -597,7 +597,7 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - 크롤링: 시작 때 `CrawlingRunner._updateTaskChord()` — CHORD_NM = systemId + `" 추출"` 저장 (서버 `systemNm`으로 덮어쓰던 것 없앰, systemNm은 TEST_COMM_LIST DIS_NM에만)
   - UI 테스트 3단계: `retvUiTestRehearsalInfo` 응답의 `bcdChordBasDTO` → CHORD_ID·CHORD_NM·CHORD_SBST·CHORD_TYPE, `keyValueListDTO`의 `UI_SYSTEM` → RESOURCE, DB 저장 (`UiTestRunner._applyTestInfo`). `UI_SCRIPT` → `makePlaywrightScriptFile("<taskId>.spec.ts", …, 시스템)` (`_saveScriptFile`). UI_SYSTEM·UI_SCRIPT 없으면 오류
   - 응답 형식은 런처 가정: 최상위에 `bcdChordBasDTO`(객체, 리스트면 첫 번째)와 `keyValueListDTO` — 실제 서버 응답으로 확인 필요
-  - keyValueListDTO 파싱을 `util/KeyValueUtil.parseKeyValueList`로 빼서 CrawlingRunner와 같이 씀
+  - keyValueListDTO 파싱을 `util/KeyValueUtil.parseKeyValueList`로 빼서 CrawlingRunner와 같이 씀 (2026-12-23 `KeyValueListDTO`로 바꾸고 없앰)
   - 검증: 임시 DB·폴더 — 크롤링 CHORD_NM `S1 추출` DB 저장, UI 테스트 chord 4개·RESOURCE DB 저장, `playwright/test/UI_SYS/<taskId>.spec.ts` 생성(한글 포함), UI_SCRIPT 없으면 오류
 - **UI 테스트 Playwright 실행 (사용자 명세):**
   - DB 동작은 1건 — ELM_ID = 스크립트 파일 이름(`<taskId>.spec.ts`, `TaskDtlManager.getElmId`). `updateTestTaskDtlReset`에 ELM_ID 추가
@@ -616,16 +616,44 @@ SQL은 Python 코드에 직접 쓰지 않고 XML 파일에 작성한다. 두 파
   - 검증(실제 Playwright): 서버 N·시스템 정보 없음 → `tests/no_auth/`에 저장, No Auth Tests로 실행 CMP·Y / loginYn 없음 → 필수 파라미터 오류 / 서버 Y·정보 없음·세션 없음 → `tests/SYS5/` 저장·config 추가 후 로그인 단계에서 오류
   - **UI 테스트 결과 보내기 (사용자 요청):** 테스트가 끝나면(중지·실행 전 오류 제외) TASK_TYPE STANDARD일 때 keyValue `systemId`(RESOURCE), `Type`=`STANDARD`, `State`(작업 상태 CMP/ERR), `rstSbst`(ACT_RST_SBST JSON 문자열) — `UiTestRunner._sendResult()`. 처음엔 `updateRstDataByLauncher`(sendRstDone)로 했다가 **사용자 요청으로 새 API 함수 `SystemApiClient.sendStandardRst`로 변경** (sendRstDone은 크롤링 원래대로). 주소 `/api/ext/updateUiTestRst` (사용자 확정 — 잠깐 `/api/ext/updateUiTestRehearsalRst`였음). `SEND_STANDARD_RST_PATH`가 빈 값이면 경고 로그만 남기고 안 보냄
   - **UI 테스트 결과에 `TEST_INFO` 추가 (사용자 요청):** keyValue `TEST_INFO` = `"req_prod_seq,exe_cd,pref_rank,chord_id"` (작업의 REQ_PROD_SEQ·EXE_CD·PREF_RANK·CHORD_ID를 `,`로, 사용자 확인 — 4개 모두). `UiTestRunner.buildTestInfo()`, `sendStandardRst`에 `strTestInfo` 인자. 검증: 로컬 서버에 `"R1,1,2,C1"` 도착
+  - **UI 테스트 결과 `State` → `test_Result` (사용자 요청, 2026-12-23):** 작업 상태(CMP/ERR) 대신 결과만 — key `test_Result`, 성공 Y / 실패 N (작업 TEST_RESULT가 Y면 Y, 아니면 N). `sendStandardRst(…, strTestResult, …)`. 크롤링 완료 알림(`State`)은 그대로. 검증: 로컬 서버에 성공 `Y`, 실패 `N` 도착
   - **API 주소 변경 (사용자):** 크롤링 완료 알림 `updateRstDataByLauncher` → `/api/ext/updateCrawlingDone`, UI 테스트 결과 `/api/ext/updateUiTestRst`
   - 검증(로컬 HTTP 서버 + 실제 Playwright): 성공 → State CMP, rstSbst `[["s0010 주문서", "Y"]]` / 실패 → State ERR, `"N"` / 주소 빈 값 → 안 보냄, 작업 CMP. 실제 서버 미확인
   - 검증(스크래치 폴더, 실제 Node 24 + @playwright/test 1.63): 3개 테스트 중 1개 실패 → 화면 RDY→WRK→CMP/ERR 차례로, 작업 ERR·N, DB JSON·ERROR_CLASS·수행기록 저장 / 모두 성공 → CMP·Y / 4초 뒤 중지 → 프로세스 종료, STOP, 결과 `""` / 빈 폴더 자동 설치(npm + chromium) 확인 / config에 SYS2 project 추가 확인
 
+### 2026-12-23
+- **외부 API용 DTO 추가 (사용자 요청):** `dto/KeyValueDTO` (`m_strKey`·`m_strValue`, `of(key, value)`, `fromMap`/`toMap` — JSON `{"key", "value"}`), `dto/KeyValueListDTO` (`m_lstKeyValue`, `addKeyValue`/`addKeyValueDTO`, `getValue(key)`, `toValueMap()`, `fromMap`/`toMap` — JSON `{"keyValueListDTO": {"keyValueDTO": [...]}}`). value는 문자열(None은 null 그대로)
+  - 검증: `toMap()`이 `buildKeyValueRequest` 결과와 같음, `fromMap`은 key 없는 항목 건너뜀·숫자 값은 문자열로
+- **keyValueListDTO를 직접 만들던 코드 모두 DTO로 (사용자 요청):**
+  - `SystemApiClient`: `ping`·`getServerData`·`sendRstDone`·`sendStandardRst`가 `KeyValueListDTO`에 담아 `toMap()`으로 보냄, `sendCrawlingRslt(strDomain, oKeyValueList)`는 DTO를 받음. `buildKeyValueRequest()`와 `REQUEST_KEY_VALUE_LIST`·`REQUEST_KEY_VALUE`·`REQUEST_KEY`·`REQUEST_VALUE` 상수 없앰
+  - `CrawlingResultSender`: `readKeyValues` → `addFileKeyValues(oKeyValueList, lstPaths)`
+  - 응답 읽기: `CrawlingRunner._parseServerData` → `KeyValueListDTO.fromMap(...).toValueMap()` (null → 빈 문자열, 이전과 같음), `UiTestRunner`는 `m_oTestInfoList`(DTO) + `_getTestInfoValue(key)`
+  - `util/KeyValueUtil` 삭제
+  - 요청 key 상수가 대문자로 바뀜(사용자 수정): `SYSTEM_ID`, `TYPE`, `STATE`, `TEST_RESULT`, `RST_SBST`, `TEST_INFO`
+  - **`REQUEST_FIRST_YN` 다시 살림 (사용자 요청):** 상수 수정 때 빠져 크롤링 json 보내기가 AttributeError → `REQUEST_FIRST_YN = "FIRST_YN"`로 복원. 검증: 로컬 서버에 `SYSTEM_ID`·`TYPE`·`FIRST_YN`=Y·파일 키 도착. 관련 문서의 key 이름도 대문자로 맞춤 (스크린샷 헤더 `X-First-Yn`은 그대로)
+  - **`RhsRehearsalDtlDTO`·`RhsRehearsalDtlListDTO` 추가 (사용자 요청):** `{"rhsRehearsalDtlListDTO": {"rhsRehearsalDtlDTO": [{"rehearsal_Id", "exe_Seq", "case_Ord", "chord_Id"}]}}`. `getTestInfoData`가 이 DTO로 요청을 만듦 (`REQUEST_REHEARSAL_*`·`REQUEST_EXE_SEQ`·`REQUEST_CASE_ORD`·`REQUEST_CHORD_ID` 상수 없앰). 검증: 요청 본문 이전과 같음(한글·특수문자 포함), `fromMap`은 숫자를 문자열로·dict 아닌 항목 건너뜀
+  - 검증(로컬 HTTP 서버): ping `{"keyValueListDTO":{"keyValueDTO":[]}}`, 서버 정보·완료 알림·크롤링 json·UI 테스트 결과 본문 확인. 크롤링 흐름·UI 테스트(실제 Playwright) 회귀 확인
+- **크롤링할 때마다 결과 폴더를 지우고 처음부터 (사용자 요청):** 크롤링 엔진은 같은 결과 폴더가 있으면 처리한 메뉴는 건너뛰고 이어서 함. 그래서 12-01 첫 크롤링(로그인 없음)의 시작 화면 `s0001`(`link "♙ 로그인"`)이 로그인 크롤링에서도 "중복 상태"로 그대로 남았고, 그 결과로 만든 UI 테스트 스크립트가 로그인 세션에서 실패함
+  - `CrawlingRunner._clearResults()`: 로그인 확인 뒤 `crawl` 직전에 `CrawlerEngine.clear_results(systemUrl, systemId, KEEP_INPUTS=False)` — `outputDir/<systemId>` 폴더 전체 삭제(inputs.json 포함, 로그인 세션 `.auth`는 그대로)
+  - 검증: 임시 폴더에서 해당 시스템 폴더만 지워지고 다른 시스템 폴더는 남음, 폴더가 없을 때 다시 불러도 오류 없음
+- **UI 테스트 결과 요청에 리허설 상세 줄 추가, `TEST_INFO` 뺌 (사용자 요청):** 서버가 `/api/ext/updateUiTestRst`에 `NO_ROWS` "요청에 리허설 상세 줄(rhsRehearsalDtlListDTO)이 없습니다."로 응답 → 본문을 `{"rhsRehearsalDtlListDTO": {"rhsRehearsalDtlDTO": [{"rehearsal_Id", "exe_Seq", "case_Ord", "chord_Id"}]}, "keyValueListDTO": {…}}`로
+  - `UiTestRunner.buildTestInfo()` → `buildRehearsalDtlList()` (작업의 REQ_PROD_SEQ·EXE_CD·PREF_RANK·CHORD_ID), `sendStandardRst(…, oRehearsalDtlList)`는 두 DTO의 `toMap()`을 한 본문으로 합침. `REQUEST_TEST_INFO`·`TEST_INFO_SEPARATOR` 없앰
+  - 검증(로컬 HTTP 서버): 리허설 상세 1줄 + keyValue `SYSTEM_ID`·`TYPE`·`TEST_RESULT`·`RST_SBST` 도착, None 값은 빈 문자열. 실제 서버 미확인
+- **서버가 `resultCd: N`을 돌려주면 작업 에러로 (사용자 요청):** 이전엔 HTTP 오류만 실패로 봐서 `NO_ROWS`(resultCd N)인데도 작업이 성공으로 끝남
+  - `SystemApiClient.sendRequest` → `checkResult(strUrl, strResponse)`: `resultDTO.resultCd` = N이면 `ValueError` — 모든 JSON API(서버 정보·테스트 정보·크롤링 json·스크린샷·완료 알림·UI 테스트 결과·ping)에 적용. 파일 내려받기(`downloadFile`)는 제외
+  - 에러 메시지(작업 ERR_MSG): `"<API 경로> 통신 중 에러 발생 : <dtlDesc>"` (사용자 요청 — dtlDesc 적고 어느 주소인지 표시), dtlDesc가 비면 `서버 처리 실패 [<errorCd>]`
+  - 검증(로컬 HTTP 서버): N+dtlDesc → `/api/ext/updateUiTestRst 통신 중 에러 발생 : 요청에 리허설 상세 줄(rhsRehearsalDtlListDTO)이 없습니다.`, N+빈 dtlDesc → `… 서버 처리 실패 [X1]`, Y·JSON 아님·resultDTO 없음 → 통과, ping N → 인증 실패
+- **작업 완료 알림 창 (사용자 요청):** 작업이 CMP(완료)로 끝나면 `messagebox.showinfo("K-TOPIA Launcher", "완료했습니다.")` — `KtopiaLauncher._handleTaskEvent`에서 EVENT_FINISHED + CMP일 때 `WorkDialog.showCompleteAlert()` (창을 앞으로 띄운 뒤 알림). ERR·STOP은 안 띄움. 검증: 가짜 화면 객체로 FINISHED+CMP만 호출, ERR·STOP·DTL_CHANGED는 안 부름
+- **확인된 문제 (미해결):** 저장 세션(`.auth/<id>.json`, `JSESSIONID` 세션 쿠키 하나)은 서버에서 이미 끊겼는데 런처는 expMin(300분) 기준으로 유효하다고 보고 로그인을 건너뜀 → UI 테스트가 로그아웃 화면으로 돌아 실패. 해결 방식(expMin 조정 / 실행 전 세션 확인 / 매번 로그인) 사용자 결정 대기
+- 참고: 17:17 UI 테스트에서 서버(`retvUiTestRehearsalInfo`)가 준 `UI_SCRIPT`는 테스트 8개(서버 리허설 화면은 10개) — 런처는 받은 그대로 저장·실행함을 로그로 확인, 서버 쪽 확인 필요
+
 ## 다음 할 일
 - [ ] 크롤링 스크린샷 업로드 `uploadMultiFiles`: 실제 서버(`/api/ext/uploadCrawlingScreenShots`)로 테스트, `user` 값 출처 정하기 (지금은 보내지 않음)
 - [ ] UI 테스트 기본 수행: `retvUiTestRehearsalInfo` 실제 응답으로 `bcdChordBasDTO`·`keyValueListDTO` 위치 확인, 4번(스크립트 실행) 이후 구현
+- [ ] UI 테스트 저장 세션이 서버에서 끊긴 경우 처리 (expMin 조정 / 실행 전 세션 확인 / 매번 로그인 중 결정)
 - [ ] UI 테스트 캡처(SAVE_PATH)
 - [ ] Node.js 배포 방식: 런처 폴더 `node\`에 넣을 Node.js 버전과 넣는 시점(설치 파일에 포함 / 첫 실행 때 시스템 도메인에서 내려받기) 결정
-- [ ] 완료 알림 `/api/ext/updateCrawlingDone`: 실제 서버로 테스트, 키 이름(`Type`·`State`) 대소문자 서버와 맞는지 확인
+- [ ] 완료 알림 `/api/ext/updateCrawlingDone`: 실제 서버로 테스트, 키 이름(`SYSTEM_ID`·`TYPE`·`STATE`) 서버와 맞는지 확인
 - [ ] UI 테스트 결과 `/api/ext/updateUiTestRst`: 실제 서버로 테스트
 - [ ] 크롤링 결과 json 보내기: 실제 서버(`/api/ext/updateCrawlingData`)로 보냈을 때 **HTTP 500** (2026-12-01 17:12, 서버 내부 오류 — 서버 쪽 확인 필요)
 - [ ] 서버 정보 API `getServerData` 서버 구현 후 경로(`/api/ext/retvUiTestInfo`)·요청·응답 키(`systemNm`, `systemUrl`, `loginYn`) 맞추기

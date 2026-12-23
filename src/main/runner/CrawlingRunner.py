@@ -7,6 +7,7 @@ from crawling import Status
 
 from database.TestCommDAO import TestCommDAO
 from database.TestTaskDAO import TestTaskDAO
+from dto.KeyValueListDTO import KeyValueListDTO
 from dto.TestCommDTO import TestCommDTO
 from engine.LaunchUrlParser import LaunchUrlParser
 from engine.SystemApiClient import SystemApiClient
@@ -16,7 +17,6 @@ from task.TaskDtlManager import TaskDtlManager
 from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
 from util.DateUtil import DateUtil
-from util.KeyValueUtil import KeyValueUtil
 from util.StringUtil import StringUtil
 
 
@@ -32,6 +32,7 @@ class CrawlingRunner:
 	CANCEL_CHECK_SECONDS = 0.5
 	SUCCESS_STATUSES = (Status.COMPLETED, Status.MAX_STATES)
 	CHORD_NM_SUFFIX = " 추출"
+	KEEP_INPUTS = False
 	ERROR_NOT_OBJECT ="서버 응답이 JSON 객체가 아닙니다 : "
 	ERROR_NO_SYSTEM_URL ="서버 정보에 시스템 URL(systemUrl)이 없습니다."
 	ERROR_LOGIN_FAILED = "로그인 실패 : "
@@ -103,6 +104,7 @@ class CrawlingRunner:
 			self._saveSystemInfo(CrawlingRunner.META_VALUE_NO_LOGIN, None)
 		if self._isStopped():
 			return
+		self._clearResults()
 		oResult = self._crawl(bLoginRequired)
 		if oResult is None:
 			return
@@ -135,7 +137,8 @@ class CrawlingRunner:
 		oData = json.loads(strResponse)
 		if not isinstance(oData, dict):
 			raise ValueError(CrawlingRunner.ERROR_NOT_OBJECT + strResponse)
-		return KeyValueUtil.parseKeyValueList(oData)
+		oKeyValueList = KeyValueListDTO.fromMap(oData)
+		return oKeyValueList.toValueMap()
 
 	def _applyServerData(self):
 		strSystemUrl = self._getServerValue(CrawlingRunner.KEY_SYSTEM_URL)
@@ -169,6 +172,13 @@ class CrawlingRunner:
 			return False
 		SystemSessionManager.saveSession(self.m_oSystemInfo, self._buildMetaValue(True))
 		return True
+
+	def _clearResults(self):
+		strSystemUrl = self._getServerValue(CrawlingRunner.KEY_SYSTEM_URL)
+		strSystemId = self.m_oTask.getStrChordId()
+		strResultDir = str(self.m_oEngine.get_output_dir(strSystemUrl, strSystemId))
+		self.m_oEngine.clear_results(strSystemUrl, strSystemId, CrawlingRunner.KEEP_INPUTS)
+		CrawlingRunner.LOGGER.info("crawling 5-1 clear results : %s", strResultDir)
 
 	def _crawl(self, bLoginRequired):
 		strSystemUrl = self._getServerValue(CrawlingRunner.KEY_SYSTEM_URL)

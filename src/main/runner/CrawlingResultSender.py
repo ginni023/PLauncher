@@ -1,6 +1,7 @@
 import logging
 import os
 
+from dto.KeyValueListDTO import KeyValueListDTO
 from engine.SystemApiClient import SystemApiClient
 from util.FileUtil import FileUtil
 
@@ -38,13 +39,13 @@ class CrawlingResultSender:
 		lstResponses = []
 		nSendNo = 1
 		for lstPaths in lstBatches:
-			lstKeyValues = []
-			lstKeyValues.append((SystemApiClient.REQUEST_SYSTEM_ID, strSystemId))
-			lstKeyValues.append((SystemApiClient.REQUEST_TYPE, strType))
-			lstKeyValues.append((SystemApiClient.REQUEST_FIRST_YN, CrawlingResultSender.getFirstYn(nSendNo)))
-			lstKeyValues.extend(CrawlingResultSender.readKeyValues(lstPaths))
+			oKeyValueList = KeyValueListDTO()
+			oKeyValueList.addKeyValue(SystemApiClient.REQUEST_SYSTEM_ID, strSystemId)
+			oKeyValueList.addKeyValue(SystemApiClient.REQUEST_TYPE, strType)
+			oKeyValueList.addKeyValue(SystemApiClient.REQUEST_FIRST_YN, CrawlingResultSender.getFirstYn(nSendNo))
+			CrawlingResultSender.addFileKeyValues(oKeyValueList, lstPaths)
 			CrawlingResultSender.LOGGER.info("send json result %d/%d : %d files", nSendNo, len(lstBatches), len(lstPaths))
-			strResponse = SystemApiClient.sendCrawlingRslt(strDomain, lstKeyValues)
+			strResponse = SystemApiClient.sendCrawlingRslt(strDomain, oKeyValueList)
 			lstResponses.append(strResponse)
 			nSendNo += 1
 		return lstResponses
@@ -133,9 +134,7 @@ class CrawlingResultSender:
 		return nTotalSize
 
 	@staticmethod
-	def readKeyValues(lstPaths):
-		lstKeyValues = []
+	def addFileKeyValues(oKeyValueList, lstPaths):
 		for strPath in lstPaths:
 			strContent = FileUtil.readFileToString(strPath)
-			lstKeyValues.append((os.path.basename(strPath), strContent))
-		return lstKeyValues
+			oKeyValueList.addKeyValue(os.path.basename(strPath), strContent)

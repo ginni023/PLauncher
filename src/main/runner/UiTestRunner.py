@@ -6,6 +6,8 @@ import subprocess
 import threading
 
 from database.TestTaskDAO import TestTaskDAO
+from dto.KeyValueListDTO import KeyValueListDTO
+from dto.RhsRehearsalDtlListDTO import RhsRehearsalDtlListDTO
 from dto.TestCommDTO import TestCommDTO
 from engine.LaunchUrlParser import LaunchUrlParser
 from engine.LauncherConfig import LauncherConfig
@@ -17,7 +19,6 @@ from task.TaskDtlManager import TaskDtlManager
 from task.code.TaskResult import TaskResult
 from task.code.TaskStatus import TaskStatus
 from task.code.TaskType import TaskType
-from util.KeyValueUtil import KeyValueUtil
 from util.PathUtil import PathUtil
 from util.PlaywrightUtil import PlaywrightUtil
 from util.StringUtil import StringUtil
@@ -46,7 +47,6 @@ class UiTestRunner:
 	FORCE_COLOR_OFF = "0"
 	CANCEL_CHECK_SECONDS = 0.5
 	KILL_COMMAND = ("taskkill", "/T", "/F", "/PID")
-	TEST_INFO_SEPARATOR = ","
 	ERROR_CLASS_TEST_FAIL = "PLAYWRIGHT_TEST_FAIL"
 	ERROR_NOT_OBJECT = "테스트 정보 응답이 JSON 객체가 아닙니다 : "
 	ERROR_NO_UI_SYSTEM = "테스트 정보에 시스템(UI_SYSTEM)이 없습니다."
@@ -64,7 +64,7 @@ class UiTestRunner:
 		self.m_oStopEvent = oStopEvent
 		self.m_oTaskManager = oTaskManager
 		self.m_strTestInfo = ""
-		self.m_mapTestInfo = {}
+		self.m_oTestInfoList = KeyValueListDTO()
 		self.m_strScriptPath = ""
 		self.m_oSystemInfo = None
 		self.m_bLoginRequired = True
@@ -84,7 +84,7 @@ class UiTestRunner:
 
 	def initMembers(self):
 		self.m_strTestInfo = ""
-		self.m_mapTestInfo = {}
+		self.m_oTestInfoList = KeyValueListDTO()
 		self.m_strScriptPath = ""
 		self.m_oSystemInfo = None
 		self.m_bLoginRequired = True
@@ -155,8 +155,8 @@ class UiTestRunner:
 		oData = json.loads(self.m_strTestInfo)
 		if not isinstance(oData, dict):
 			raise ValueError(UiTestRunner.ERROR_NOT_OBJECT + self.m_strTestInfo)
-		self.m_mapTestInfo = KeyValueUtil.parseKeyValueList(oData)
-		strSystemId = self.m_mapTestInfo.get(UiTestRunner.KEY_UI_SYSTEM, "")
+		self.m_oTestInfoList = KeyValueListDTO.fromMap(oData)
+		strSystemId = self._getTestInfoValue(UiTestRunner.KEY_UI_SYSTEM)
 		if StringUtil.isEmpty(strSystemId):
 			raise ValueError(UiTestRunner.ERROR_NO_UI_SYSTEM)
 		mapChord = UiTestRunner.getChordBas(oData)
@@ -176,6 +176,9 @@ class UiTestRunner:
 								 self.m_oTask.getStrChordId(), self.m_oTask.getStrChordNm(), strSystemId, nUpdated)
 		self.m_oTaskManager.notifyTaskDtlChanged(self.m_oTask)
 
+	def _getTestInfoValue(self, strKey):
+		return StringUtil.nvl(self.m_oTestInfoList.getValue(strKey), "")
+
 	@staticmethod
 	def getChordBas(oData):
 		oChord = oData.get(UiTestRunner.RESPONSE_CHORD_BAS)
@@ -188,7 +191,7 @@ class UiTestRunner:
 		return oChord
 
 	def _saveScriptFile(self):
-		strScript = self.m_mapTestInfo.get(UiTestRunner.KEY_UI_SCRIPT, "")
+		strScript = self._getTestInfoValue(UiTestRunner.KEY_UI_SCRIPT)
 		if StringUtil.isEmpty(strScript):
 			raise ValueError(UiTestRunner.ERROR_NO_UI_SCRIPT)
 		self._loadSystemInfo()
@@ -200,7 +203,7 @@ class UiTestRunner:
 	def _loadSystemInfo(self):
 		strSystemId = self.m_oTask.getStrResource()
 		self.m_oSystemInfo = SystemSessionManager.selectSystemInfo(strSystemId)
-		strLoginYn = self.m_mapTestInfo.get(UiTestRunner.KEY_LOGIN_YN, "")
+		strLoginYn = self._getTestInfoValue(UiTestRunner.KEY_LOGIN_YN)
 		if StringUtil.isEmpty(strLoginYn):
 			raise ValueError(UiTestRunner.ERROR_NO_REQUIRED_PARAM + UiTestRunner.KEY_LOGIN_YN)
 		self.m_bLoginRequired = StringUtil.equalsIgnoreCase(strLoginYn.strip(), UiTestRunner.LOGIN_YES)
@@ -412,19 +415,22 @@ class UiTestRunner:
 		if len(self.m_lstTestDtl) > 0:
 			strRstSbst = StringUtil.nvl(self.m_lstTestDtl[0].getStrActRstSbst(), "")
 		strSystemId = self.m_oTask.getStrResource()
-		strState = self.m_oTask.getStrTestStatus()
-		UiTestRunner.LOGGER.info("ui test 5 send result : %s, %s, %s", self.m_strDomain, strSystemId, strState)
-		strResponse = SystemApiClient.sendStandardRst(self.m_strDomain, strSystemId, TaskType.STANDARD, strState,
-													 strRstSbst, self.buildTestInfo())
+		strTestResult = TaskResult.FAIL
+		if StringUtil.equalsIgnoreCase(self.m_oTask.getStrTestResult(), TaskResult.SUCCESS):
+			strTestResult = TaskResult.SUCCESS
+		UiTestRunner.LOGGER.info("ui test 5 send result : %s, %s, %s", self.m_strDomain, strSystemId, strTestResult)
+		strResponse = SystemApiClient.sendStandardRst(self.m_strDomain, strSystemId, TaskType.STANDARD, strTestResult,
+													 strRstSbst, self.buildRehearsalDtlList())
 		UiTestRunner.LOGGER.info("ui test 5 send result done : %s", strResponse)
 
-	def buildTestInfo(self):
-		lstValues = []
-		lstValues.append(StringUtil.nvl(self.m_oTask.getStrReqProdSeq(), ""))
-		lstValues.append(StringUtil.nvl(self.m_oTask.getStrExeCd(), ""))
-		lstValues.append(StringUtil.nvl(self.m_oTask.getStrPrefRank(), ""))
-		lstValues.append(StringUtil.nvl(self.m_oTask.getStrChordId(), ""))
-		return UiTestRunner.TEST_INFO_SEPARATOR.join(lstValues)
+	def buildRehearsalDtlList(self):
+		strRehearsalId = StringUtil.nvl(self.m_oTask.getStrReqProdSeq(), "")
+		strExeSeq = StringUtil.nvl(self.m_oTask.getStrExeCd(), "")
+		strCaseOrd = StringUtil.nvl(self.m_oTask.getStrPrefRank(), "")
+		strChordId = StringUtil.nvl(self.m_oTask.getStrChordId(), "")
+		oRehearsalDtlList = RhsRehearsalDtlListDTO()
+		oRehearsalDtlList.addRehearsalDtl(strRehearsalId, strExeSeq, strCaseOrd, strChordId)
+		return oRehearsalDtlList
 
 	def _setDtlError(self, strErrorClass, strErrorMsg):
 		for oDtl in self.m_lstTestDtl:
